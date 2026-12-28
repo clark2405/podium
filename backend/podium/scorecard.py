@@ -17,20 +17,30 @@ def _podium(database: Path, race_id: int) -> set[str]:
         return {row[0] for row in db.execute("SELECT driver_id FROM results WHERE race_id = ? AND podium", (race_id,))}
 
 
-def _error(drivers: list[dict], key: str) -> float:
-    return sum((row[key] - row["podium"]) ** 2 for row in drivers) / len(drivers)
+CHANCES = {"model": "chance", "challenger": "challenger_chance", "guess": "guess_chance"}
+
+
+def _picks(drivers: list[dict], contender: str) -> list[dict]:
+    """The three drivers a contender expects on the podium."""
+    if contender == "guess":
+        return [row for row in drivers if row["grid"] and row["grid"] <= 3]
+    return sorted(drivers, key=lambda row: -row[CHANCES[contender]])[:3]
 
 
 def _mark(race: dict, podium: set[str]) -> None:
-    """Adds what happened to a prediction. The drivers go from the highest chance to the lowest."""
+    """Adds what happened to a prediction, and how each contender did."""
     race["finished"] = bool(podium)
     if podium:
-        for row in race["drivers"]:
+        drivers = race["drivers"]
+        for row in drivers:
             row["podium"] = row["driver_id"] in podium
-        race["model_right"] = sum(row["podium"] for row in race["drivers"][:3])
-        race["guess_right"] = sum(row["podium"] for row in race["drivers"] if row["grid"] and row["grid"] <= 3)
-        race["model_error"] = _error(race["drivers"], "chance")
-        race["guess_error"] = _error(race["drivers"], "guess_chance")
+        race["scores"] = {
+            contender: {
+                "right": sum(row["podium"] for row in _picks(drivers, contender)),
+                "error": sum((row[key] - row["podium"]) ** 2 for row in drivers) / len(drivers),
+            }
+            for contender, key in CHANCES.items()
+        }
 
 
 def replay(database: Path, source: Path) -> dict | None:
@@ -71,10 +81,13 @@ def score(folder: Path | None = None, database: Path | None = None, source: Path
     if finished:
         totals = {
             "races": len(finished),
-            "model_right": sum(race["model_right"] for race in finished),
-            "guess_right": sum(race["guess_right"] for race in finished),
-            "model_error": sum(race["model_error"] for race in finished) / len(finished),
-            "guess_error": sum(race["guess_error"] for race in finished) / len(finished),
+            "scores": {
+                contender: {
+                    "right": sum(race["scores"][contender]["right"] for race in finished),
+                    "error": sum(race["scores"][contender]["error"] for race in finished) / len(finished),
+                }
+                for contender in CHANCES
+            },
         }
     upcoming = predict.next_race(datetime.now(UTC), source) if source.exists() else None
     next_race = None

@@ -42,6 +42,13 @@ uv run python -m podium.predict --grid VER NOR PIA ... --pit-lane STR --lock   #
 - The prediction appears on the online page once it is on `main`. After the race, the scorecard fills in within a day or so of F1DB adding the result.
 - To try it on a finished race, use `--replay 2026 23` (season and round). A replay is never saved.
 
+## The 2027 head-to-head
+
+XGBoost did slightly better than the model on old races, but not clearly (see below). Neither has seen 2027, so both sets of chances are locked for every race and the scorecard compares them with each other and with the simple guess.
+
+- The settings of both stay the same all season.
+- The lower average error at the end of the season wins. One season is too short to prove much, so the choice for 2028 also takes the older races into account.
+
 ## Tried and left out
 
 - **Time gaps.** How many percent slower a driver was than the fastest in qualifying and practice, added to the logistic regression. It got the same number of picks right (569 of 825) and its error did not improve (0.0646 against 0.0645). The positions already seem to say most of it. It may be worth another try with a stronger model.

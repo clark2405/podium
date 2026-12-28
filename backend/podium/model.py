@@ -17,6 +17,7 @@ import numpy as np
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
+from xgboost import XGBClassifier
 
 from podium.data import DATABASE
 
@@ -107,6 +108,29 @@ def predict_next(races: list[dict]) -> tuple[np.ndarray, np.ndarray]:
     """The model's and the simple guess's chances for the last race, learning only from the others."""
     *earlier, race = races
     return _fit(earlier).predict_proba(race["x"])[:, 1], _grid_chances(earlier, race["grid"])
+
+
+def challenge(races: list[dict]) -> np.ndarray:
+    """The challenger's chances for the last race. It is locked next to the model during 2027.
+
+    Do not change these settings during the season: they were chosen before it was first tested.
+    """
+    *earlier, race = races
+    challenger = XGBClassifier(
+        n_estimators=200,
+        learning_rate=0.03,
+        max_depth=3,
+        min_child_weight=5,
+        reg_lambda=1,
+        subsample=0.8,
+        colsample_bytree=0.8,
+        # In the order of CLUES: a worse position never raises the chance, more podiums never lower it.
+        monotone_constraints=(-1, -1, -1, -1, 1, 1),
+        random_state=0,
+        n_jobs=1,
+    )
+    challenger.fit(np.concatenate([r["x"] for r in earlier]), np.concatenate([r["y"] for r in earlier]))
+    return challenger.predict_proba(race["x"])[:, 1]
 
 
 def predict(races: list[dict], first_season: int = FIRST_TEST_SEASON) -> list[dict]:
