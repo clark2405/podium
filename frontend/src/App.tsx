@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { percent } from './format'
 import { Scorecard, type ScorecardData } from './Scorecard'
 
 type Score = { races: number; hit_rate: number; all_three_right: number }
@@ -9,8 +10,6 @@ type Model = { overall: Comparison; seasons: (Comparison & { season: number })[]
 const UNREACHABLE = import.meta.env.PROD
   ? 'The page could not load its data. Try again in a moment.'
   : 'The backend cannot be reached. Start it first, then reload this page.'
-
-const percent = (share: number) => `${Math.round(share * 100)}%`
 
 // Online there is no backend: the answers are files, saved when the page was built.
 const address = (name: string) =>
@@ -42,21 +41,18 @@ export function App() {
 
   return (
     <main>
-      <h1>Podium</h1>
-      <p>Each driver's chance of a top-three finish, locked in before the race starts.</p>
-      {baseline ? (
-        <>
-          {scorecard ? <Scorecard {...scorecard} /> : <p role="status">{scorecardProblem ?? 'Loading…'}</p>}
-          <SimpleGuess {...baseline} />
-          {model ? <FirstModel {...model} /> : <p role="status">{modelProblem ?? 'Loading…'}</p>}
-          <p>
-            Race data: <a href="https://github.com/f1db/f1db">F1DB</a>, licensed under{' '}
-            <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.
-          </p>
-        </>
-      ) : (
-        <p role="status">{problem ?? 'Loading…'}</p>
-      )}
+      <header>
+        <h1>Podium</h1>
+        <p>Each driver's chance of a top-three finish, locked in before the race starts.</p>
+      </header>
+      {scorecard ? <Scorecard {...scorecard} /> : <p role="status">{scorecardProblem ?? 'Loading…'}</p>}
+      {model ? <FirstModel {...model} /> : <p role="status">{modelProblem ?? 'Loading…'}</p>}
+      {baseline ? <SimpleGuess {...baseline} /> : <p role="status">{problem ?? 'Loading…'}</p>}
+      <footer className="quiet">
+        Race data: <a href="https://github.com/f1db/f1db">F1DB</a>, licensed under{' '}
+        <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.{' '}
+        <a href="https://github.com/clark2405/podium">See the code</a>. Not connected to Formula 1 or any team.
+      </footer>
     </main>
   )
 }
@@ -66,38 +62,57 @@ function SimpleGuess({ overall, seasons }: Baseline) {
     <section>
       <h2>The guess to beat</h2>
       <p>
-        If you always pick the first three on the grid, <strong>{percent(overall.hit_rate)}</strong> of your
-        picks reach the podium. All three were right in {overall.all_three_right} of {overall.races} races
-        since {seasons[0].season}.
+        Always picking the first three on the grid gets <strong>{percent(overall.hit_rate)}</strong> of the
+        picks right. All three were right in {overall.all_three_right} of {overall.races} races since{' '}
+        {seasons[0].season}.
       </p>
     </section>
   )
 }
 
+// The chart runs from 50% to 80%. Dots, unlike bars, do not need to start at zero.
+const LOW = 0.5
+const HIGH = 0.8
+const place = (share: number) => `${Math.min(100, Math.max(0, ((share - LOW) / (HIGH - LOW)) * 100))}%`
+
 function FirstModel({ overall, seasons }: Model) {
   return (
     <section>
-      <h2>The first model</h2>
+      <h2>How good is the model?</h2>
       <p>
         Tested on {overall.races} races since {seasons[0].season}, learning only from earlier races each
         time. Its three favourites reached the podium{' '}
         <strong>{(overall.model_hit_rate * 100).toFixed(1)}%</strong> of the time, against{' '}
-        {(overall.guess_hit_rate * 100).toFixed(1)}% for the simple guess in the same races.
+        {(overall.guess_hit_rate * 100).toFixed(1)}% for simply picking the first three on the grid. That is
+        about level.
       </p>
-      <table>
+      <table className="seasons">
+        <caption>Share of picks that reached the podium</caption>
         <thead>
           <tr>
             <th scope="col">Season</th>
-            <th scope="col">Races</th>
-            <th scope="col">Model</th>
-            <th scope="col">Simple guess</th>
+            <td className="axis" aria-hidden="true">
+              <span>{percent(LOW)}</span>
+              <span>{percent(HIGH)}</span>
+            </td>
+            <th scope="col">
+              <i className="dot model" /> Model
+            </th>
+            <th scope="col">
+              <i className="dot guess" /> Guess
+            </th>
           </tr>
         </thead>
         <tbody>
           {[...seasons].reverse().map((row) => (
-            <tr key={row.season}>
+            <tr key={row.season} title={`${row.season}: ${row.races} races`}>
               <th scope="row">{row.season}</th>
-              <td>{row.races}</td>
+              <td className="plot" aria-hidden="true">
+                <span className="line">
+                  <i className="dot guess" style={{ left: place(row.guess_hit_rate) }} />
+                  <i className="dot model" style={{ left: place(row.model_hit_rate) }} />
+                </span>
+              </td>
               <td>{percent(row.model_hit_rate)}</td>
               <td>{percent(row.guess_hit_rate)}</td>
             </tr>

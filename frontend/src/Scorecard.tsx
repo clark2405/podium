@@ -1,6 +1,12 @@
+import type { CSSProperties } from 'react'
+import { Countdown } from './Countdown'
+import { chanceText, when } from './format'
+import { team } from './teams'
+
 type Driver = {
   driver_id: string
   name: string
+  team_id: string
   grid: number | null
   chance: number
   podium?: boolean
@@ -9,8 +15,7 @@ type Race = {
   race_id: number
   season: number
   name: string
-  start: string
-  locked_at: string
+  locked_at?: string
   finished: boolean
   drivers: Driver[]
   model_right?: number
@@ -26,61 +31,130 @@ export type ScorecardData = {
     guess_error: number
   } | null
   races: Race[]
+  replay: Race | null
 }
 
-const when = (time: string) =>
-  new Date(time).toLocaleString('en-GB', { dateStyle: 'long', timeStyle: 'short' })
-
-export function Scorecard({ next_race, totals, races }: ScorecardData) {
+export function Scorecard({ next_race, totals, races, replay }: ScorecardData) {
+  const [latest, ...older] = races
   return (
-    <section>
-      <h2>Locked predictions</h2>
-      {next_race && (
-        <p>
-          Next race: <strong>{next_race.name}</strong>, {when(next_race.start)} your time.
-        </p>
+    <>
+      {next_race && <Countdown {...next_race} />}
+
+      {latest && (
+        <section>
+          <p className="quiet">Locked {when(latest.locked_at!)} your time</p>
+          <h2>
+            {latest.name} {latest.season}
+          </h2>
+          <Prediction race={latest} />
+        </section>
       )}
-      {races.length === 0 && <p>Nothing is locked yet. Each prediction appears here before its race starts.</p>}
+
+      {!latest && replay && (
+        <section>
+          <p className="quiet">
+            <strong className="tag">Replay</strong> Made after the race, so it does not count
+          </p>
+          <h2>
+            {replay.name} {replay.season}
+          </h2>
+          <p>
+            No 2027 prediction is locked yet. Until then, this is what the model would have said about the
+            latest race, using only what was known before the start.
+          </p>
+          <Prediction race={replay} />
+        </section>
+      )}
+
       {totals && (
-        <p>
-          After {totals.races} {totals.races === 1 ? 'race' : 'races'}, the model has{' '}
-          <strong>{totals.model_right}</strong> of {totals.races * 3} picks right and the simple guess has{' '}
-          <strong>{totals.guess_right}</strong>. The average error of the chances is{' '}
-          {totals.model_error.toFixed(3)} for the model and {totals.guess_error.toFixed(3)} for the simple
-          guess; lower is better.
-        </p>
+        <section>
+          <h2>Scorecard</h2>
+          <p>
+            After {totals.races} {totals.races === 1 ? 'race' : 'races'}, the model has{' '}
+            <strong>{totals.model_right}</strong> of {totals.races * 3} picks right and the simple guess has{' '}
+            <strong>{totals.guess_right}</strong>. The average error of the chances is{' '}
+            {totals.model_error.toFixed(3)} for the model and {totals.guess_error.toFixed(3)} for the simple
+            guess; lower is better.
+          </p>
+        </section>
       )}
-      {races.map((race, index) => (
-        <details key={race.race_id} open={index === 0}>
-          <summary>
-            {race.name} {race.season}:{' '}
-            {race.finished
-              ? `model ${race.model_right} of 3, simple guess ${race.guess_right} of 3`
-              : 'waiting for the result'}
-          </summary>
-          <p>Locked {when(race.locked_at)} your time.</p>
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Driver</th>
-                <th scope="col">Grid</th>
-                <th scope="col">Podium chance</th>
-                {race.finished && <th scope="col">Podium</th>}
-              </tr>
-            </thead>
-            <tbody>
-              {race.drivers.map((driver) => (
-                <tr key={driver.driver_id}>
-                  <th scope="row">{driver.name}</th>
-                  <td>{driver.grid ?? 'Pit lane'}</td>
-                  <td>{driver.chance < 0.01 ? 'under 1%' : `${Math.round(driver.chance * 100)}%`}</td>
-                  {race.finished && <td>{driver.podium ? 'Yes' : 'No'}</td>}
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </details>
-      ))}
-    </section>
+
+      {older.length > 0 && (
+        <section>
+          <h2>Earlier predictions</h2>
+          {older.map((race) => (
+            <details key={race.race_id}>
+              <summary>
+                {race.name} {race.season}
+                <span className="quiet">{outcome(race) ?? 'Waiting for the result'}</span>
+              </summary>
+              <Tower race={race} />
+            </details>
+          ))}
+        </section>
+      )}
+    </>
+  )
+}
+
+const outcome = (race: Race) =>
+  race.finished ? `Model ${race.model_right} of 3, simple guess ${race.guess_right} of 3` : null
+
+function Prediction({ race }: { race: Race }) {
+  const [first, second, third] = race.drivers
+  return (
+    <>
+      <ol className="steps" aria-label="The three drivers most likely to reach the podium">
+        {[first, second, third].map((driver, index) => (
+          <li key={driver.driver_id} className={`step step-${index + 1}`}>
+            <span className="step-name">{driver.name}</span>
+            <span className="quiet">{team(driver.team_id).name}</span>
+            <span className="block">
+              <b>{chanceText(driver.chance)}</b>
+              {race.finished && <span>{driver.podium ? '✓ Podium' : '✗ No podium'}</span>}
+            </span>
+          </li>
+        ))}
+      </ol>
+      {race.finished && <p className="outcome">{outcome(race)}</p>}
+      <Tower race={race} />
+    </>
+  )
+}
+
+function Tower({ race }: { race: Race }) {
+  return (
+    <table className="tower">
+      <thead>
+        <tr>
+          <th scope="col">Driver</th>
+          <th scope="col">Grid</th>
+          <th scope="col" className="bar-head">Podium chance</th>
+          {race.finished && <th scope="col">Podium</th>}
+        </tr>
+      </thead>
+      <tbody>
+        {race.drivers.map((driver) => {
+          const { name, color } = team(driver.team_id)
+          return (
+            <tr key={driver.driver_id}>
+              <th scope="row" style={{ '--team': color } as CSSProperties}>
+                <span className="driver">{driver.name}</span> <span className="quiet">{name}</span>
+              </th>
+              <td>{driver.grid ?? 'Pit'}</td>
+              <td>
+                <div className="chance">
+                  <span className="track" aria-hidden="true">
+                    <span style={{ width: `${driver.chance * 100}%` }} />
+                  </span>
+                  <span className="value">{chanceText(driver.chance)}</span>
+                </div>
+              </td>
+              {race.finished && <td>{driver.podium ? <strong>✓ Yes</strong> : <span className="quiet">No</span>}</td>}
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
   )
 }
