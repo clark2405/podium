@@ -92,10 +92,13 @@ def test_locks_once_and_only_before_the_start(world, tmp_path):
 def test_scorecard_fills_in_after_the_race(world, tmp_path):
     source, database = world
     folder = tmp_path / "predictions"
-    assert scorecard.score(folder, database, source)["totals"] is None
+    empty = scorecard.score(folder, database, source)
+    assert empty["totals"] is None and empty["races"] == []
+    assert empty["replay"]["season"] == 2026 and empty["replay"]["round"] == 4 and empty["replay"]["finished"]
     path = predict.lock(upcoming(world, grid=NAMES), START - timedelta(minutes=1), folder)
     waiting = scorecard.score(folder, database, source)
     assert waiting["totals"] is None and not waiting["races"][0]["finished"]
+    assert waiting["replay"] is None
 
     with closing(sqlite3.connect(database)) as db, db:
         for n, driver in enumerate(["aa", "bb", "ff"], 1):

@@ -1,37 +1,349 @@
 :root {
   color-scheme: light dark;
-  font-family: system-ui, sans-serif;
+  --ground: light-dark(#eef0ee, #121517);
+  --ink: light-dark(#15191b, #eef1f0);
+  --quiet: light-dark(#545c60, #a3acaf);
+  --line: light-dark(#cfd4d1, #31383b);
+  --track: light-dark(#dde1de, #252b2e);
+  --model: light-dark(#0a7a55, #1fa377);
+  --gold: light-dark(#e3b32c, #d9a923);
+  --silver: light-dark(#b9c0c4, #a5adb1);
+  --bronze: light-dark(#cd8b5a, #bd7c4c);
+  background: var(--ground);
+  color: var(--ink);
+  font-family: 'Saira Variable', system-ui, sans-serif;
   line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
 }
 
 main {
-  max-width: 40rem;
+  max-width: 56rem;
   margin: 0 auto;
-  padding: 4rem 1.25rem;
+  padding: 2.5rem 1.25rem 4rem;
 }
 
+h1,
+h2,
+.step-name,
+.clock,
+.block b {
+  font-stretch: 80%;
+  line-height: 1.1;
+}
+
+h1 {
+  margin: 0;
+  font-size: clamp(3rem, 10vw, 5rem);
+  font-weight: 800;
+}
+
+h2 {
+  margin: 0;
+  font-size: 1.9rem;
+  font-weight: 700;
+  text-wrap: balance;
+}
+
+p {
+  max-width: 62ch;
+  margin: 0.5rem 0;
+}
+
+header p {
+  font-size: 1.15rem;
+}
+
+section {
+  margin-top: 3.5rem;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+:focus-visible {
+  outline: 3px solid var(--model);
+  outline-offset: 3px;
+}
+
+.quiet {
+  color: var(--quiet);
+  font-size: 0.9rem;
+  font-weight: 400;
+}
+
+.tag {
+  margin-right: 0.35rem;
+  padding: 0.1rem 0.45rem;
+  background: var(--ink);
+  color: var(--ground);
+}
+
+/* Next race */
+.next {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 1rem 2rem;
+  margin-top: 2rem;
+  padding: 1.25rem 0;
+  border-block: 2px solid var(--ink);
+}
+
+.next p {
+  margin: 0;
+}
+
+.clock {
+  display: flex;
+  gap: 1.25rem;
+}
+
+.clock b {
+  font-size: 2.75rem;
+  font-weight: 700;
+}
+
+/* The three favourites, first in the middle */
+.steps {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  align-items: end;
+  gap: 4px;
+  margin: 2rem 0 0.75rem;
+  padding: 0;
+  list-style: none;
+}
+
+.step {
+  display: flex;
+  flex-direction: column;
+  text-align: center;
+}
+
+.step-1 {
+  order: 2;
+}
+
+.step-2 {
+  order: 1;
+}
+
+.step-3 {
+  order: 3;
+}
+
+.step-name {
+  font-size: clamp(1.05rem, 3.4vw, 1.6rem);
+  font-weight: 700;
+}
+
+.block {
+  display: flex;
+  flex-direction: column;
+  margin-top: 0.6rem;
+  padding: 0.8rem 0.25rem;
+  color: #15191b;
+  font-size: 0.9rem;
+  font-weight: 500;
+}
+
+.block b {
+  font-size: clamp(2rem, 7vw, 3.25rem);
+  font-weight: 800;
+}
+
+.step-1 .block {
+  min-height: 11rem;
+  background: var(--gold);
+}
+
+.step-2 .block {
+  min-height: 8.5rem;
+  background: var(--silver);
+}
+
+.step-3 .block {
+  min-height: 7rem;
+  background: var(--bronze);
+}
+
+.outcome {
+  max-width: none;
+  font-weight: 600;
+  text-align: center;
+}
+
+/* Tables */
 table {
   width: 100%;
+  margin-top: 1.5rem;
   border-collapse: collapse;
-  font-variant-numeric: tabular-nums;
+}
+
+caption {
+  padding-bottom: 0.5rem;
+  font-weight: 600;
+  text-align: left;
 }
 
 th,
 td {
-  padding: 0.4rem 0.5rem;
-  border-bottom: 1px solid color-mix(in srgb, currentColor 20%, transparent);
+  padding: 0.45rem 0.6rem;
+  border-bottom: 1px solid var(--line);
   text-align: right;
+  white-space: nowrap;
+}
+
+thead th,
+thead td {
+  color: var(--quiet);
+  font-size: 0.85rem;
+  font-weight: 500;
 }
 
 th:first-child {
   text-align: left;
 }
 
+.tower tbody th {
+  padding-left: 0.9rem;
+  background: linear-gradient(var(--team), var(--team)) left center / 5px 64% no-repeat;
+}
+
+.driver {
+  margin-right: 0.4rem;
+  font-weight: 600;
+}
+
+.tower .bar-head {
+  width: 45%;
+}
+
+.chance {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.track {
+  flex: 1;
+  height: 0.7rem;
+  background: var(--track);
+}
+
+.track span {
+  display: block;
+  height: 100%;
+  border-radius: 0 4px 4px 0;
+  background: var(--model);
+}
+
+.value {
+  width: 2.8rem;
+  font-weight: 600;
+}
+
+/* Model against the simple guess */
+.seasons .plot,
+.seasons .axis {
+  width: 60%;
+}
+
+.axis span:first-child {
+  float: left;
+}
+
+.line {
+  position: relative;
+  display: block;
+  height: 2px;
+  background: var(--line);
+}
+
+.dot {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.dot.model {
+  background: var(--model);
+}
+
+.dot.guess {
+  border: 2.5px solid var(--quiet);
+  background: var(--ground);
+}
+
+.line .dot {
+  position: absolute;
+  top: 50%;
+  translate: -50% -50%;
+}
+
+.line .dot.model {
+  box-shadow: 0 0 0 2px var(--ground);
+}
+
 details {
-  margin: 1rem 0;
+  border-bottom: 1px solid var(--line);
 }
 
 summary {
+  padding: 0.8rem 0;
   cursor: pointer;
   font-weight: 600;
+}
+
+summary .quiet {
+  margin-left: 0.75rem;
+}
+
+footer {
+  margin-top: 4rem;
+}
+
+@media (max-width: 40rem) {
+  th,
+  td {
+    padding-inline: 0.35rem;
+  }
+
+  .tower tbody th .quiet {
+    display: block;
+  }
+
+  .tower {
+    font-size: 0.9rem;
+    font-stretch: 85%;
+  }
+
+  .chance {
+    gap: 0.3rem;
+  }
+
+  .value {
+    width: 2.2rem;
+  }
+
+  .tower .bar-head {
+    width: 40%;
+  }
+
+  .seasons .plot,
+  .seasons .axis {
+    width: 45%;
+  }
 }

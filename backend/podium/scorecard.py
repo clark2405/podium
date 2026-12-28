@@ -21,6 +21,39 @@ def _error(drivers: list[dict], key: str) -> float:
     return sum((row[key] - row["podium"]) ** 2 for row in drivers) / len(drivers)
 
 
+def _mark(race: dict, podium: set[str]) -> None:
+    """Adds what happened to a prediction. The drivers go from the highest chance to the lowest."""
+    race["finished"] = bool(podium)
+    if podium:
+        for row in race["drivers"]:
+            row["podium"] = row["driver_id"] in podium
+        race["model_right"] = sum(row["podium"] for row in race["drivers"][:3])
+        race["guess_right"] = sum(row["podium"] for row in race["drivers"] if row["grid"] and row["grid"] <= 3)
+        race["model_error"] = _error(race["drivers"], "chance")
+        race["guess_error"] = _error(race["drivers"], "guess_chance")
+
+
+def replay(database: Path, source: Path) -> dict | None:
+    """The latest finished race, predicted afterwards from what was known before it. It never counts."""
+    if not database.exists() or not source.exists():
+        return None
+    with closing(sqlite3.connect(f"{database.resolve().as_uri()}?mode=ro", uri=True)) as db:
+        latest = db.execute(
+            "SELECT season, race_id FROM races WHERE race_id IN (SELECT race_id FROM results)"
+            " ORDER BY season DESC, round DESC LIMIT 1"
+        ).fetchone()
+    if not latest:
+        return None
+    season, race_id = latest
+    folder, race = next(found for found in predict._races(source, season) if found[1]["id"] == race_id)
+    try:
+        prediction = predict.predict_race(folder, race, source=source, database=database)
+    except predict.CannotPredict:
+        return None  # F1DB does not have the grid or qualifying of this race.
+    _mark(prediction, _podium(database, race_id))
+    return prediction
+
+
 def score(folder: Path | None = None, database: Path | None = None, source: Path | None = None) -> dict:
     """Every locked prediction, newest first, with the score of the races that are finished."""
     database = database or data.DATABASE
@@ -30,16 +63,7 @@ def score(folder: Path | None = None, database: Path | None = None, source: Path
         race = json.loads(path.read_text(encoding="utf-8"))
         if datetime.fromisoformat(race["locked_at"]) >= datetime.fromisoformat(race["start"]):
             continue  # Not made before the start, so it does not count.
-        podium = _podium(database, race["race_id"])
-        race["finished"] = bool(podium)
-        if podium:
-            for row in race["drivers"]:
-                row["podium"] = row["driver_id"] in podium
-            # The drivers are stored from the highest chance to the lowest.
-            race["model_right"] = sum(row["podium"] for row in race["drivers"][:3])
-            race["guess_right"] = sum(row["podium"] for row in race["drivers"] if row["grid"] and row["grid"] <= 3)
-            race["model_error"] = _error(race["drivers"], "chance")
-            race["guess_error"] = _error(race["drivers"], "guess_chance")
+        _mark(race, _podium(database, race["race_id"]))
         races.append(race)
 
     finished = [race for race in races if race["finished"]]
@@ -56,4 +80,10 @@ def score(folder: Path | None = None, database: Path | None = None, source: Path
     next_race = None
     if upcoming:
         next_race = {"name": predict.race_name(upcoming[1], source), "start": predict._start(upcoming[1]).isoformat()}
-    return {"next_race": next_race, "totals": totals, "races": races}
+    return {
+        "next_race": next_race,
+        "totals": totals,
+        "races": races,
+        # Something to look at until the first prediction is locked.
+        "replay": None if races else replay(database, source),
+    }
