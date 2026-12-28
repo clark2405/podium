@@ -6,12 +6,18 @@ type Baseline = { overall: Score; seasons: (Score & { season: number })[] }
 type Comparison = { races: number; model_hit_rate: number; guess_hit_rate: number }
 type Model = { overall: Comparison; seasons: (Comparison & { season: number })[] }
 
-const UNREACHABLE = 'The backend cannot be reached. Start it first, then reload this page.'
+const UNREACHABLE = import.meta.env.PROD
+  ? 'The page could not load its data. Try again in a moment.'
+  : 'The backend cannot be reached. Start it first, then reload this page.'
 
 const percent = (share: number) => `${Math.round(share * 100)}%`
 
-async function load<T>(path: string): Promise<T> {
-  const response = await fetch(path)
+// Online there is no backend: the answers are files, saved when the page was built.
+const address = (name: string) =>
+  import.meta.env.PROD ? `${import.meta.env.BASE_URL}api/${name}.json` : `/api/${name}`
+
+async function load<T>(name: string): Promise<T> {
+  const response = await fetch(address(name))
   if (response.ok) return response.json()
   const body = await response.json().catch(() => null)
   throw new Error(typeof body?.detail === 'string' ? body.detail : UNREACHABLE)
@@ -29,9 +35,9 @@ export function App() {
   const [modelProblem, setModelProblem] = useState<string>()
 
   useEffect(() => {
-    load<Baseline>('/api/baseline').then(setBaseline).catch((error) => setProblem(explain(error)))
-    load<ScorecardData>('/api/scorecard').then(setScorecard).catch((error) => setScorecardProblem(explain(error)))
-    load<Model>('/api/model').then(setModel).catch((error) => setModelProblem(explain(error)))
+    load<Baseline>('baseline').then(setBaseline).catch((error) => setProblem(explain(error)))
+    load<ScorecardData>('scorecard').then(setScorecard).catch((error) => setScorecardProblem(explain(error)))
+    load<Model>('model').then(setModel).catch((error) => setModelProblem(explain(error)))
   }, [])
 
   return (

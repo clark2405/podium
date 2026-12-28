@@ -8,6 +8,9 @@ node_modules/
 dist/
 *.tsbuildinfo
 
+# Answers saved for the online page, made again on every build
+/frontend/public/api/
+
 # Downloaded race data and trained models, which are large and can be made again
 /data/
 /models/
