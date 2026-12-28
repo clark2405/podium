@@ -78,6 +78,7 @@ Its chances were about 2% more accurate, but the 95% range of the improvement (-
 
   The rule was to switch only if the lower error was clearly more than luck. It was close, but not enough: for XGBoost, the 95% range of the improvement runs from -0.00003 to 0.00195, so it still includes zero.
 - **Letting recent races count more.** With a race from 60 races ago counting half, almost every version got slightly worse on 2014 to 2020.
+- **A ranking model, new clues and older races.** A model that learns the whole finishing order (Plackett-Luce), the teammate's grid position, how often the front of the grid holds at each track, form this season, and races back to 2000. The best of 28 versions on 2014 to 2020 was XGBoost with races since 2000. On 2021 to 2026 its error was 0.0653 against 0.0666 for the model, but the 95% range of the improvement (-0.0005 to 0.0030) includes zero, and the blend did as well (0.0651).
 - **Weather.** Rain does make races harder to predict: with at least 1 mm on race day, 62% of the first three on the grid reached the podium, against 71% otherwise. But even giving the blend the rain that really fell, measured near the circuit (NOAA GHCN-Daily, 193 races), did not lower its error. A forecast can only know less than that, so weather is left out.
 
 ## Rules for a fair test

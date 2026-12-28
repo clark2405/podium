@@ -24,6 +24,7 @@ from podium.data import DATABASE
 SCORES = DATABASE.with_name("model_scores.json")
 FIRST_TEST_SEASON = 2014  # The seasons before it are only used to learn from.
 RECENT_RACES = 5
+CHANCE_GROUPS = [0.0, 0.1, 0.3, 0.5, 0.7, 0.9, 1.01]
 CLUES = ["grid", "grid (log)", "qualifying (log)", "practice (log)", "driver's recent podiums", "team's recent podiums"]
 
 FINISHED_RACES = """
@@ -201,12 +202,35 @@ def _summary(predictions: list[dict]) -> dict:
     }
 
 
+def _calibration(predictions: list[dict]) -> list[dict]:
+    """Whether the chances can be trusted: what the model said, next to how often it happened."""
+    said = np.concatenate([p["model"] for p in predictions])
+    happened = np.concatenate([p["race"]["y"] for p in predictions])
+    groups = []
+    for low, high in zip(CHANCE_GROUPS, CHANCE_GROUPS[1:], strict=False):
+        inside = (said >= low) & (said < high)
+        if inside.any():
+            groups.append({
+                "low": low,
+                "high": min(high, 1.0),
+                "count": int(inside.sum()),
+                "said": float(said[inside].mean()),
+                "happened": float(happened[inside].mean()),
+            })
+    return groups
+
+
 def evaluate(database: Path = DATABASE, first_season: int = FIRST_TEST_SEASON) -> dict:
-    predictions = predict(load_races(database), first_season)
+    races = load_races(database)
+    predictions = predict(races, first_season)
     if not predictions:
         raise ValueError("There are no races to test on")
     seasons = sorted({p["race"]["season"] for p in predictions})
     return {
+        # One example is one driver in one race.
+        "examples": sum(len(race["y"]) for race in races),
+        "learned_from": len(races),
+        "calibration": _calibration(predictions),
         "overall": _summary(predictions),
         "seasons": [
             {"season": season, **_summary([p for p in predictions if p["race"]["season"] == season])}

@@ -50,6 +50,9 @@ def test_scores_only_the_test_seasons(database):
     scores = model.evaluate(database, 2014)
     assert [row["season"] for row in scores["seasons"]] == [2014]
     assert scores["overall"]["races"] == 4
+    assert (scores["learned_from"], scores["examples"]) == (12, 96)
+    assert sum(group["count"] for group in scores["calibration"]) == 4 * 8
+    assert all(group["low"] <= group["said"] <= group["high"] for group in scores["calibration"])
     # Of the first three on the grid, 1, 3, 2 and 1 reach the podium in these four races.
     assert scores["overall"]["guess_hit_rate"] == pytest.approx(7 / 12)
 
