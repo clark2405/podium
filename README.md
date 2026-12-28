@@ -20,7 +20,7 @@ Predicts each Formula 1 driver's chance of finishing in the top three, before th
 1. **Data** (started: practice, qualifying, grid and results are in; tyres and weather are not)**.** Find out what is available for races, qualifying, practice, tyres and weather, and store it with one ID per race, driver and team. Note for every value whether it was known before the start.
 2. **Simple guess** (done)**.** Measure how often the first three on the grid reach the podium. Every model is compared with this.
 3. **First model** (done)**.** Logistic regression: it gives each clue, such as grid position, a weight and adds them up to a chance.
-4. **Stronger model.** XGBoost or LightGBM: many small decision trees, each correcting the ones before it. It is only kept if it does better.
+4. **Stronger model** (tried, not clearly better)**.** XGBoost or LightGBM: many small decision trees, each correcting the ones before it. It is only kept if it does better.
 5. **Scorecard** (ready for the first race of 2027)**.** Show the locked predictions and how they turned out.
 
 ## The online page
@@ -42,9 +42,37 @@ uv run python -m podium.predict --grid VER NOR PIA ... --pit-lane STR --lock   #
 - The prediction appears on the online page once it is on `main`. After the race, the scorecard fills in within a day or so of F1DB adding the result.
 - To try it on a finished race, use `--replay 2026 23` (season and round). A replay is never saved.
 
+## The 2027 head-to-head
+
+The model has a challenger, called the blend: the average of a logistic regression and XGBoost, which also looks at recent finishes, recent grid positions and podiums over the last 20 races. Its chances always add up to three podium places.
+
+Out of 24 versions it had the lowest error on 2014 to 2020. It was then tested once on the 137 races from 2021 to 2026:
+
+| 2021 to 2026 | Error | Picks right |
+|---|---|---|
+| Model | 0.0665 | 276 of 411 |
+| Blend | 0.0651 | 276 of 411 |
+
+Its chances were about 2% more accurate, but the 95% range of the improvement (-0.00002 to 0.0029) still just includes zero, so it does not replace the model yet. Neither has seen 2027, so both sets of chances are locked for every race and the scorecard compares them with each other and with the simple guess.
+
+- The settings of both stay the same all season.
+- The lower average error at the end of the season wins. One season is too short to prove much, so the choice for 2028 also takes the older races into account.
+
 ## Tried and left out
 
 - **Time gaps.** How many percent slower a driver was than the fastest in qualifying and practice, added to the logistic regression. It got the same number of picks right (569 of 825) and its error did not improve (0.0646 against 0.0645). The positions already seem to say most of it. It may be worth another try with a stronger model.
+- **XGBoost and LightGBM.** Tested on the same 275 races with the same clues. The settings were chosen before seeing any score: 200 small trees (depth 3, or 7 leaves), learning rate 0.03, and a better position could never lower the chance.
+
+  | | Error | Picks right |
+  |---|---|---|
+  | Logistic regression (in use) | 0.0645 | 569 of 825 |
+  | LightGBM | 0.0636 | 571 of 825 |
+  | XGBoost | 0.0635 | 574 of 825 |
+  | LightGBM with time gaps | 0.0639 | 570 of 825 |
+
+  The rule was to switch only if the lower error was clearly more than luck. It was close, but not enough: for XGBoost, the 95% range of the improvement runs from -0.00003 to 0.00195, so it still includes zero.
+- **Letting recent races count more.** With a race from 60 races ago counting half, almost every version got slightly worse on 2014 to 2020.
+- **Weather.** Rain does make races harder to predict: with at least 1 mm on race day, 62% of the first three on the grid reached the podium, against 71% otherwise. But even giving the blend the rain that really fell, measured near the circuit (NOAA GHCN-Daily, 193 races), did not lower its error. A forecast can only know less than that, so weather is left out.
 
 ## Rules for a fair test
 

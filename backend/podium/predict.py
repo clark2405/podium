@@ -121,7 +121,9 @@ def predict_race(
         (driver, teams[driver], place, *(session.get(driver) for session in sessions.values()))
         for driver, place in positions.items()
     ]
-    chances, guesses = model.predict_next(model.load_races(database, (season, race["round"]), entries))
+    races = model.load_races(database, (season, race["round"]), entries)
+    chances, guesses = model.predict_next(races)
+    challenges = model.challenge(races)
     predicted = [
         {
             "driver_id": driver,
@@ -129,9 +131,12 @@ def predict_race(
             "team_id": team,
             "grid": place,
             "chance": round(float(chance), 4),
+            "challenger_chance": round(float(challenge), 4),
             "guess_chance": round(float(guess), 4),
         }
-        for (driver, team, place, *_), chance, guess in zip(entries, chances, guesses, strict=True)
+        for (driver, team, place, *_), chance, challenge, guess in zip(
+            entries, chances, challenges, guesses, strict=True
+        )
     ]
     return {
         "race_id": race["id"],
@@ -187,8 +192,9 @@ def main() -> None:
 
         label = " (REPLAY, not a real prediction)" if args.replay else ""
         print(f"{prediction['name']} {prediction['season']}, starts {prediction['start']}{label}")
+        print(" Model    Blend")
         for row in prediction["drivers"]:
-            print(f"{row['chance']:>6.1%}  {row['name']:<20} grid {row['grid'] or 'pit lane'}")
+            print(f"{row['chance']:>6.1%}  {row['challenger_chance']:>7.1%}  {row['name']:<20} grid {row['grid'] or 'pit lane'}")
         print("Used:", ", ".join(prediction["sessions_used"]))
         qualified = _session(folder, "qualifying_position")
         missing = [driver for driver in qualified if driver not in {row["driver_id"] for row in prediction["drivers"]}]

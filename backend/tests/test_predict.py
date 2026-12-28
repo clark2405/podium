@@ -83,6 +83,7 @@ def test_locks_once_and_only_before_the_start(world, tmp_path):
     with pytest.raises(predict.CannotPredict, match="already started"):
         predict.lock(prediction, START, folder)
     path = predict.lock(prediction, START - timedelta(minutes=1), folder)
+    assert all(0 < row["challenger_chance"] < 1 for row in json.loads(path.read_text())["drivers"])
     saved = path.read_text()
     with pytest.raises(predict.CannotPredict, match="already locked"):
         predict.lock(prediction, START - timedelta(minutes=1), folder)
@@ -105,8 +106,19 @@ def test_scorecard_fills_in_after_the_race(world, tmp_path):
             db.execute("INSERT INTO results VALUES (202701, ?, ?, ?, 1)", (driver, n, str(n)))
     done = scorecard.score(folder, database, source)
     assert done["totals"]["races"] == 1
-    assert done["totals"]["guess_right"] == 2
+    assert done["totals"]["scores"]["guess"]["right"] == 2
+    assert done["totals"]["scores"].keys() == {"model", "challenger", "guess"}
 
     late = json.loads(path.read_text()) | {"locked_at": START.isoformat()}
     path.write_text(json.dumps(late))
     assert scorecard.score(folder, database, source)["races"] == []
+
+
+def test_each_contender_is_scored_on_its_own_picks():
+    def row(name, grid, chance, challenger):
+        return {"driver_id": name, "grid": grid, "chance": chance, "challenger_chance": challenger, "guess_chance": 0.5}
+
+    race = {"drivers": [row("a", 1, 0.9, 0.1), row("b", 2, 0.8, 0.9), row("c", 3, 0.1, 0.8), row("d", 4, 0.7, 0.7)]}
+    scorecard._mark(race, {"b", "c", "d"})
+    assert {name: score["right"] for name, score in race["scores"].items()} == {"model": 2, "challenger": 3, "guess": 2}
+    assert race["scores"]["guess"]["error"] == pytest.approx(0.25)

@@ -9,8 +9,10 @@ type Driver = {
   team_id: string
   grid: number | null
   chance: number
+  challenger_chance: number
   podium?: boolean
 }
+type Scores = Record<'model' | 'challenger' | 'guess', { right: number; error: number }>
 type Race = {
   race_id: number
   season: number
@@ -18,18 +20,11 @@ type Race = {
   locked_at?: string
   finished: boolean
   drivers: Driver[]
-  model_right?: number
-  guess_right?: number
+  scores?: Scores
 }
 export type ScorecardData = {
   next_race: { name: string; start: string } | null
-  totals: {
-    races: number
-    model_right: number
-    guess_right: number
-    model_error: number
-    guess_error: number
-  } | null
+  totals: { races: number; scores: Scores } | null
   races: Race[]
   replay: Race | null
 }
@@ -66,18 +61,7 @@ export function Scorecard({ next_race, totals, races, replay }: ScorecardData) {
         </section>
       )}
 
-      {totals && (
-        <section>
-          <h2>Scorecard</h2>
-          <p>
-            After {totals.races} {totals.races === 1 ? 'race' : 'races'}, the model has{' '}
-            <strong>{totals.model_right}</strong> of {totals.races * 3} picks right and the simple guess has{' '}
-            <strong>{totals.guess_right}</strong>. The average error of the chances is{' '}
-            {totals.model_error.toFixed(3)} for the model and {totals.guess_error.toFixed(3)} for the simple
-            guess; lower is better.
-          </p>
-        </section>
-      )}
+      {totals && <Totals {...totals} />}
 
       {older.length > 0 && (
         <section>
@@ -97,8 +81,47 @@ export function Scorecard({ next_race, totals, races, replay }: ScorecardData) {
   )
 }
 
-const outcome = (race: Race) =>
-  race.finished ? `Model ${race.model_right} of 3, simple guess ${race.guess_right} of 3` : null
+const outcome = ({ scores }: Race) =>
+  scores &&
+  `Model ${scores.model.right} of 3, blend ${scores.challenger.right} of 3, simple guess ${scores.guess.right} of 3`
+
+const CONTENDERS = [
+  ['model', 'Model'],
+  ['challenger', 'Blend'],
+  ['guess', 'Simple guess'],
+] as const
+
+function Totals({ races, scores }: { races: number; scores: Scores }) {
+  return (
+    <section>
+      <h2>Head-to-head</h2>
+      <p>
+        After {races} {races === 1 ? 'race' : 'races'}. The error is the average squared gap between the
+        chances and what happened, so lower is better.
+      </p>
+      <table>
+        <thead>
+          <tr>
+            <th scope="col">Contender</th>
+            <th scope="col">Picks right</th>
+            <th scope="col">Error</th>
+          </tr>
+        </thead>
+        <tbody>
+          {CONTENDERS.map(([key, label]) => (
+            <tr key={key}>
+              <th scope="row">{label}</th>
+              <td>
+                {scores[key].right} of {races * 3}
+              </td>
+              <td>{scores[key].error.toFixed(4)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </section>
+  )
+}
 
 function Prediction({ race }: { race: Race }) {
   const [first, second, third] = race.drivers
@@ -118,6 +141,11 @@ function Prediction({ race }: { race: Race }) {
       </ol>
       {race.finished && <p className="outcome">{outcome(race)}</p>}
       <Tower race={race} />
+      <p className="quiet">
+        The percentages are podium chances. The blend averages the model with a stronger one, XGBoost, and
+        also looks at recent finishes. It did a little better on old races, but not clearly, so 2027
+        compares the two on races neither has seen.
+      </p>
     </>
   )
 }
@@ -129,7 +157,8 @@ function Tower({ race }: { race: Race }) {
         <tr>
           <th scope="col">Driver</th>
           <th scope="col">Grid</th>
-          <th scope="col" className="bar-head">Podium chance</th>
+          <th scope="col" className="bar-head">Model</th>
+          <th scope="col">Blend</th>
           {race.finished && <th scope="col">Podium</th>}
         </tr>
       </thead>
@@ -150,6 +179,7 @@ function Tower({ race }: { race: Race }) {
                   <span className="value">{chanceText(driver.chance)}</span>
                 </div>
               </td>
+              <td>{chanceText(driver.challenger_chance)}</td>
               {race.finished && <td>{driver.podium ? <strong>✓ Yes</strong> : <span className="quiet">No</span>}</td>}
             </tr>
           )

@@ -17,6 +17,7 @@ import numpy as np
 from sklearn.linear_model import LogisticRegression
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
+from xgboost import XGBClassifier
 
 from podium.data import DATABASE
 
@@ -27,7 +28,7 @@ CLUES = ["grid", "grid (log)", "qualifying (log)", "practice (log)", "driver's r
 
 FINISHED_RACES = """
 SELECT season, race_id, driver_id, team_id, grid_position, qualifying_position,
-       practice_1_position, practice_2_position, practice_3_position, COALESCE(podium, 0)
+       practice_1_position, practice_2_position, practice_3_position, finish_position, COALESCE(podium, 0)
 FROM races
 JOIN pre_race USING (race_id)
 LEFT JOIN results USING (race_id, driver_id)
@@ -36,12 +37,15 @@ ORDER BY season, round, COALESCE(grid_position, 99), driver_id
 """
 
 
-def _mean(values) -> float:
-    return sum(values) / len(values) if values else 0.0
+def _mean(values, otherwise: float = 0.0) -> float:
+    return sum(values) / len(values) if values else otherwise
 
 
 def load_races(database: Path = DATABASE, before: tuple[int, int] = (9999, 0), upcoming: list[tuple] = ()) -> list[dict]:
     """Every finished race in order, with the clues for each driver (x) and who got a podium (y).
+
+    form holds the extra clues of the challenger: the average finish and grid position of the driver and
+    the best finish of the team in the last 5 races, and the driver's podiums in the last 20.
 
     Races from the season and round in before on are left out. upcoming adds one race at the end that
     has no result yet: a (driver, team, grid, qualifying, practice 1, 2, 3) for each driver in it.
@@ -51,15 +55,19 @@ def load_races(database: Path = DATABASE, before: tuple[int, int] = (9999, 0), u
         for season, race_id, *entry in db.execute(FINISHED_RACES, before):
             grouped.setdefault(race_id, []).append((season, *entry))
     if upcoming:
-        grouped[-1] = [(before[0], *entry, 0) for entry in upcoming]
+        grouped[-1] = [(before[0], *entry, None, 0) for entry in upcoming]
 
     driver_form = defaultdict(lambda: deque(maxlen=RECENT_RACES))
     team_form = defaultdict(lambda: deque(maxlen=RECENT_RACES))
+    driver_finishes = defaultdict(lambda: deque(maxlen=RECENT_RACES))
+    driver_grids = defaultdict(lambda: deque(maxlen=RECENT_RACES))
+    driver_podiums = defaultdict(lambda: deque(maxlen=20))
+    team_finishes = defaultdict(lambda: deque(maxlen=RECENT_RACES))
     races = []
     for race_id, entries in grouped.items():
         last = len(entries)
-        clues, grids = [], []
-        for _, driver, team, grid, qualifying, *practice, _ in entries:
+        clues, form, grids = [], [], []
+        for _, driver, team, grid, qualifying, *practice, _, _ in entries:
             grid = grid or last  # A start from the pit lane counts as last.
             practice = [position for position in practice if position]
             clues.append([
@@ -70,6 +78,13 @@ def load_races(database: Path = DATABASE, before: tuple[int, int] = (9999, 0), u
                 _mean(driver_form[driver]),
                 _mean(team_form[team]),
             ])
+            # A driver or team without earlier races starts with a place towards the back.
+            form.append([
+                _mean(driver_finishes[driver], 15.0),
+                _mean(driver_grids[driver], 15.0),
+                _mean(team_finishes[team], 12.0),
+                _mean(driver_podiums[driver]),
+            ])
             grids.append(grid)
         podiums = [entry[-1] for entry in entries]
         races.append({
@@ -78,16 +93,24 @@ def load_races(database: Path = DATABASE, before: tuple[int, int] = (9999, 0), u
             "drivers": [entry[1] for entry in entries],
             "grid": np.array(grids),
             "x": np.array(clues),
+            "form": np.array(form),
             "y": np.array(podiums),
         })
 
         # Only now, with this race's clues finished, does its result count as recent form.
         by_team = defaultdict(list)
-        for (_, driver, team, *_), podium in zip(entries, podiums, strict=True):
+        finishes_by_team = defaultdict(list)
+        for (_, driver, team, *_, finish, podium), grid in zip(entries, grids, strict=True):
+            finish = finish or last  # Not classified counts as last.
             driver_form[driver].append(podium)
+            driver_podiums[driver].append(podium)
+            driver_finishes[driver].append(finish)
+            driver_grids[driver].append(grid)
             by_team[team].append(podium)
+            finishes_by_team[team].append(finish)
         for team, team_podiums in by_team.items():
             team_form[team].append(_mean(team_podiums))
+            team_finishes[team].append(min(finishes_by_team[team]))
     return races
 
 
@@ -107,6 +130,47 @@ def predict_next(races: list[dict]) -> tuple[np.ndarray, np.ndarray]:
     """The model's and the simple guess's chances for the last race, learning only from the others."""
     *earlier, race = races
     return _fit(earlier).predict_proba(race["x"])[:, 1], _grid_chances(earlier, race["grid"])
+
+
+def _add_up_to_three(chances: np.ndarray) -> np.ndarray:
+    """Moves all chances up or down together, because exactly three drivers reach the podium."""
+    odds = np.log(chances / (1 - chances))
+    low, high = -10.0, 10.0
+    for _ in range(50):
+        middle = (low + high) / 2
+        if (1 / (1 + np.exp(-odds - middle))).sum() > 3:
+            high = middle
+        else:
+            low = middle
+    return 1 / (1 + np.exp(-odds - low))
+
+
+def challenge(races: list[dict]) -> np.ndarray:
+    """The challenger's chances for the last race. It is locked next to the model during 2027.
+
+    It is the average of a logistic regression and XGBoost, both with the extra clues in form.
+    Do not change it during the season: that would make the comparison unfair.
+    """
+    *earlier, race = races
+    x = np.concatenate([np.hstack([r["x"], r["form"]]) for r in earlier])
+    y = np.concatenate([r["y"] for r in earlier])
+    logistic = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000))
+    trees = XGBClassifier(
+        n_estimators=200,
+        learning_rate=0.03,
+        max_depth=3,
+        min_child_weight=5,
+        reg_lambda=1,
+        subsample=0.8,
+        colsample_bytree=0.8,
+        # In the order of CLUES and then form: a worse position never raises the chance, and more
+        # podiums never lower it.
+        monotone_constraints=(-1, -1, -1, -1, 1, 1, -1, -1, -1, 1),
+        random_state=0,
+        n_jobs=1,
+    )
+    clues = np.hstack([race["x"], race["form"]])
+    return _add_up_to_three(sum(m.fit(x, y).predict_proba(clues)[:, 1] for m in (logistic, trees)) / 2)
 
 
 def predict(races: list[dict], first_season: int = FIRST_TEST_SEASON) -> list[dict]:

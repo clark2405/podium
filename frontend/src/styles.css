@@ -330,8 +330,12 @@ footer {
     font-stretch: 85%;
   }
 
+  .track {
+    display: none;
+  }
+
   .chance {
-    gap: 0.3rem;
+    justify-content: end;
   }
 
   .value {
@@ -339,7 +343,7 @@ footer {
   }
 
   .tower .bar-head {
-    width: 40%;
+    width: auto;
   }
 
   .seasons .plot,
