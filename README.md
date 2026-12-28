@@ -2,7 +2,11 @@
 
 Predicts each Formula 1 driver's chance of finishing in the top three, before the race starts.
 
-**Status:** only the setup. There is no data and no model yet.
+**Status:** the race data since 2010 is in, the simple guess is measured, a first model is tested against it, and predictions for 2027 can be locked.
+
+**The number to beat:** in the 352 races from 2010 to 2026, 66.6% of the drivers who started in the first three reached the podium. In 2026 it was 59.4%.
+
+**The first model:** on the 275 races from 2014 to 2026, its three favourites reached the podium 69.0% of the time, against 68.5% for the simple guess in the same races. That is too close to call it better at picking. Its chances are a little more accurate: the average squared error (Brier score) is 0.0645, against 0.0678 for using how often each grid position reached the podium before.
 
 ## The idea
 
@@ -11,11 +15,30 @@ Predicts each Formula 1 driver's chance of finishing in the top three, before th
 
 ## Plan
 
-1. **Data.** Find out what is available for races, qualifying, practice, tyres and weather, and store it with one ID per race, driver and team. Note for every value whether it was known before the start.
-2. **Simple guess.** Measure how often the first three on the grid reach the podium. Every model is compared with this.
-3. **First model.** Logistic regression: it gives each clue, such as grid position, a weight and adds them up to a chance.
+1. **Data** (started: practice, qualifying, grid and results are in; tyres and weather are not)**.** Find out what is available for races, qualifying, practice, tyres and weather, and store it with one ID per race, driver and team. Note for every value whether it was known before the start.
+2. **Simple guess** (done)**.** Measure how often the first three on the grid reach the podium. Every model is compared with this.
+3. **First model** (done)**.** Logistic regression: it gives each clue, such as grid position, a weight and adds them up to a chance.
 4. **Stronger model.** XGBoost or LightGBM: many small decision trees, each correcting the ones before it. It is only kept if it does better.
-5. **Scorecard.** Show the locked predictions and how they turned out.
+5. **Scorecard** (ready for the first race of 2027)**.** Show the locked predictions and how they turned out.
+
+## Predict a race
+
+After qualifying, type the starting grid from first to last. F1DB only adds the grid after the race, so it cannot be looked up in time.
+
+```bash
+cd backend
+uv run python -m podium.predict --grid VER NOR PIA ... --pit-lane STR          # shows the chances
+uv run python -m podium.predict --grid VER NOR PIA ... --pit-lane STR --lock   # saves them
+```
+
+- If F1DB does not have qualifying yet, add `--qualifying VER NOR ...` as well.
+- `--lock` saves the prediction in `predictions/`. It is refused after the start and never overwrites an earlier one. **Push it to GitHub before the start**: the time of the push is what shows others that it was made in time.
+- After the race, run `uv run python -m podium.data` and the scorecard on the page fills in.
+- To try it on a finished race, use `--replay 2026 23` (season and round). A replay is never saved.
+
+## Tried and left out
+
+- **Time gaps.** How many percent slower a driver was than the fastest in qualifying and practice, added to the logistic regression. It got the same number of picks right (569 of 825) and its error did not improve (0.0646 against 0.0645). The positions already seem to say most of it. It may be worth another try with a stronger model.
 
 ## Rules for a fair test
 
@@ -25,7 +48,16 @@ Predicts each Formula 1 driver's chance of finishing in the top three, before th
 
 ## Run it
 
-You need [uv](https://docs.astral.sh/uv/) for Python and [Node.js](https://nodejs.org) 22 or newer. Use two terminals:
+You need [uv](https://docs.astral.sh/uv/) for Python and [Node.js](https://nodejs.org) 22 or newer. Get the race data first, and again whenever there is a new race:
+
+```bash
+cd backend
+uv run python -m podium.data
+uv run python -m podium.baseline   # prints the simple guess for each season
+uv run python -m podium.model      # tests the model against it
+```
+
+Then use two terminals:
 
 ```bash
 cd backend
@@ -38,15 +70,18 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5173. The page says whether it can reach the backend.
+Then open http://localhost:5173. The page compares the model with the simple guess.
 
 Tests: `uv run pytest` in `backend`. Type check and build: `npm run build` in `frontend`.
 
 ## Folders
 
-- `backend/`: Python. Answers the page's questions with FastAPI, and will hold the data and model code.
+- `backend/`: Python. Answers the page's questions with FastAPI, loads the race data, and trains and tests the model.
+- `predictions/`: the locked predictions, one file per race. It appears with the first one.
 - `frontend/`: the page, in React and TypeScript.
 
 ## Credits
+
+Race data from [F1DB](https://github.com/f1db/f1db), licensed under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/).
 
 Made with the help of [Claude](https://claude.com/claude-code).

@@ -5,6 +5,8 @@ description = "Predicts each Formula 1 driver's chance of a podium"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi>=0.169.1",
+    "pyyaml>=6.0.5",
+    "scikit-learn>=1.10.0",
     "uvicorn>=0.58.0",
 ]
 
