@@ -1,9 +1,34 @@
 """What the page needs to run the model itself, so that visitors can try their own starting grid."""
 
+import sqlite3
+from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
 
 from podium import data, model, predict
+
+LATEST_RACES = """
+SELECT season, grand_prix_id, grid_position, outcome, podium
+FROM results
+JOIN races USING (race_id)
+JOIN pre_race USING (race_id, driver_id)
+WHERE driver_id = ? AND (season, round) < (?, ?)
+ORDER BY season DESC, round DESC
+LIMIT 10
+"""
+
+
+def _latest_races(db: sqlite3.Connection, driver: str, before: tuple[int, int], source: Path) -> list[dict]:
+    return [
+        {
+            "season": season,
+            "name": predict.race_name({"grandPrixId": grand_prix}, source),
+            "grid": grid,
+            "outcome": outcome,
+            "podium": bool(podium),
+        }
+        for season, grand_prix, grid, outcome, podium in db.execute(LATEST_RACES, (driver, *before))
+    ]
 
 
 def playground(database: Path | None = None, source: Path | None = None) -> dict | None:
@@ -30,6 +55,8 @@ def playground(database: Path | None = None, source: Path | None = None) -> dict
     entries = [(driver, teams[driver], place, place, None, None, None) for place, driver in enumerate(order, 1)]
     *earlier, this_race = model.load_races(database, (season, race["round"]), entries)
     scaler, logistic = model._fit(earlier)
+    with closing(sqlite3.connect(f"{database.resolve().as_uri()}?mode=ro", uri=True)) as db:
+        latest_races = {driver: _latest_races(db, driver, (season, race["round"]), source) for driver in order}
     # Clues on the page are not scaled first, so the scaling moves into the weights.
     weights = logistic.coef_[0] / scaler.scale_
     return {
@@ -45,6 +72,7 @@ def playground(database: Path | None = None, source: Path | None = None) -> dict
                 "team_id": teams[driver],
                 "driver_form": float(clues[4]),
                 "team_form": float(clues[5]),
+                "latest_races": latest_races[driver],
             }
             for driver, clues in zip(this_race["drivers"], this_race["x"], strict=True)
         ],
