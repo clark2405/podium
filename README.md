@@ -4,6 +4,8 @@ Predicts each Formula 1 driver's chance of finishing in the top three, before th
 
 **Status:** the race data since 2010 is in, the simple guess is measured, a first model is tested against it, and predictions for 2027 can be locked.
 
+**See it online:** https://clark2405.github.io/podium/
+
 **The number to beat:** in the 352 races from 2010 to 2026, 66.6% of the drivers who started in the first three reached the podium. In 2026 it was 59.4%.
 
 **The first model:** on the 275 races from 2014 to 2026, its three favourites reached the podium 69.0% of the time, against 68.5% for the simple guess in the same races. That is too close to call it better at picking. Its chances are a little more accurate: the average squared error (Brier score) is 0.0645, against 0.0678 for using how often each grid position reached the podium before.
@@ -21,6 +23,10 @@ Predicts each Formula 1 driver's chance of finishing in the top three, before th
 4. **Stronger model.** XGBoost or LightGBM: many small decision trees, each correcting the ones before it. It is only kept if it does better.
 5. **Scorecard** (ready for the first race of 2027)**.** Show the locked predictions and how they turned out.
 
+## The online page
+
+GitHub builds the page again after every change to `main` and once a day, with the newest race data (`.github/workflows/page.yml`). There is no backend online: `podium.export` saves the answers as files and the page reads those.
+
 ## Predict a race
 
 After qualifying, type the starting grid from first to last. F1DB only adds the grid after the race, so it cannot be looked up in time.
@@ -33,7 +39,7 @@ uv run python -m podium.predict --grid VER NOR PIA ... --pit-lane STR --lock   #
 
 - If F1DB does not have qualifying yet, add `--qualifying VER NOR ...` as well.
 - `--lock` saves the prediction in `predictions/`. It is refused after the start and never overwrites an earlier one. **Push it to GitHub before the start**: the time of the push is what shows others that it was made in time.
-- After the race, run `uv run python -m podium.data` and the scorecard on the page fills in.
+- The prediction appears on the online page once it is on `main`. After the race, the scorecard fills in within a day or so of F1DB adding the result.
 - To try it on a finished race, use `--replay 2026 23` (season and round). A replay is never saved.
 
 ## Tried and left out

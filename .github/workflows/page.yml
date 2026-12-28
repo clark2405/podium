@@ -1,0 +1,57 @@
+# Builds the page with the newest race data and puts it on GitHub Pages.
+name: Page
+
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "23 5 * * *" # Every day, so new results appear by themselves.
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: page
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Test
+        working-directory: backend
+        run: uv run --locked pytest -q
+      - name: Get the race data and test the model
+        working-directory: backend
+        run: |
+          uv run --locked python -m podium.data
+          uv run --locked python -m podium.export ../frontend/public/api
+      - name: Build the page
+        working-directory: frontend
+        run: |
+          npm ci
+          npm run build -- --base=/podium/
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: frontend/dist
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.publish.outputs.page_url }}
+    steps:
+      - id: publish
+        uses: actions/deploy-pages@v5
