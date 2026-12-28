@@ -1,0 +1,18 @@
+[project]
+name = "podium"
+version = "0.1.0"
+description = "Predicts each Formula 1 driver's chance of a podium"
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.169.1",
+    "uvicorn>=0.58.0",
+]
+
+[tool.pytest.ini_options]
+pythonpath = ["."]
+
+[dependency-groups]
+dev = [
+    "httpx>=0.29.0",
+    "pytest>=9.2.0",
+]

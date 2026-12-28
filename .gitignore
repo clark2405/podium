@@ -1,0 +1,16 @@
+# Python
+__pycache__/
+.venv/
+.pytest_cache/
+
+# JavaScript
+node_modules/
+dist/
+*.tsbuildinfo
+
+# Downloaded race data and trained models, which are large and can be made again
+/data/
+/models/
+
+.env
+.DS_Store
