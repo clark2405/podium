@@ -4,6 +4,7 @@ export type Entry = {
   team_id: string
   driver_form: number
   team_form: number
+  latest_races: { season: number; name: string; grid: number | null; outcome: string; podium: boolean }[]
 }
 export type Playground = {
   race_id: number

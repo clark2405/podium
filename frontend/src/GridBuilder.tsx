@@ -1,10 +1,14 @@
-import { useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from 'react'
+import { DriverDetails } from './DriverDetails'
 import { chanceText } from './format'
 import { chanceAt, move, type Entry, type Playground } from './playground'
 import { Steps } from './Steps'
 import { team } from './teams'
 
 const EDGE = 90 // Pixels from the top or bottom of the screen where dragging starts to scroll.
+
+// The open driver is in the address, so the back button closes it and it can be shared.
+const driverInAddress = () => location.hash.match(/^#driver\/(.+)$/)?.[1]
 
 function shuffle(drivers: Entry[]) {
   const mixed = [...drivers]
@@ -19,6 +23,7 @@ export function GridBuilder(model: Playground) {
   const [order, setOrder] = useState(model.drivers)
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null)
   const [said, setSaid] = useState('')
+  const [openId, setOpenId] = useState(driverInAddress)
   const list = useRef<HTMLOListElement>(null)
 
   // While dragging, only the look of the list changes. Moving the row itself would end the touch.
@@ -30,6 +35,19 @@ export function GridBuilder(model: Playground) {
   }))
   const byId = new Map(rows.map((row) => [row.driver_id, row]))
   const favourites = [...rows].sort((a, b) => b.chance - a.chance).slice(0, 3)
+
+  useEffect(() => {
+    const follow = () => setOpenId(driverInAddress())
+    window.addEventListener('hashchange', follow)
+    return () => window.removeEventListener('hashchange', follow)
+  }, [])
+
+  function closeDriver() {
+    history.replaceState(null, '', location.pathname + location.search)
+    setOpenId(undefined)
+  }
+
+  const openRow = openId ? byId.get(openId) : undefined
 
   function startDrag(event: PointerEvent<HTMLButtonElement>, from: number) {
     if (event.button !== 0 || drag) return
@@ -87,7 +105,7 @@ export function GridBuilder(model: Playground) {
       <h2>Build your own grid</h2>
       <p>
         Who starts where at the {model.name}? Drag the drivers by the handle, and the model works out
-        everyone's podium chance as you go.
+        everyone's podium chance as you go. Tap a name to see what is behind it.
       </p>
       <Steps drivers={favourites} />
       <p className="buttons">
@@ -110,7 +128,10 @@ export function GridBuilder(model: Playground) {
             >
               <span className="place">{row.place}</span>
               <span className="who">
-                <span className="driver">{driver.name}</span> <span className="quiet">{name}</span>
+                <a className="driver" href={`#driver/${driver.driver_id}`}>
+                  {driver.name}
+                </a>{' '}
+                <span className="quiet">{name}</span>
               </span>
               <span className="chance">
                 <span className="track" aria-hidden="true">
@@ -138,6 +159,9 @@ export function GridBuilder(model: Playground) {
         This uses the real model with each driver's and team's latest form. It assumes qualifying and practice
         went in the same order as your grid.
       </p>
+      {openRow && (
+        <DriverDetails key={openRow.driver_id} driver={openRow} place={openRow.place} model={model} onClose={closeDriver} />
+      )}
     </section>
   )
 }
