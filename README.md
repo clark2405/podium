@@ -20,7 +20,7 @@ Predicts each Formula 1 driver's chance of finishing in the top three, before th
 1. **Data** (started: practice, qualifying, grid and results are in; tyres and weather are not)**.** Find out what is available for races, qualifying, practice, tyres and weather, and store it with one ID per race, driver and team. Note for every value whether it was known before the start.
 2. **Simple guess** (done)**.** Measure how often the first three on the grid reach the podium. Every model is compared with this.
 3. **First model** (done)**.** Logistic regression: it gives each clue, such as grid position, a weight and adds them up to a chance.
-4. **Stronger model.** XGBoost or LightGBM: many small decision trees, each correcting the ones before it. It is only kept if it does better.
+4. **Stronger model** (tried, not clearly better)**.** XGBoost or LightGBM: many small decision trees, each correcting the ones before it. It is only kept if it does better.
 5. **Scorecard** (ready for the first race of 2027)**.** Show the locked predictions and how they turned out.
 
 ## The online page
@@ -45,6 +45,16 @@ uv run python -m podium.predict --grid VER NOR PIA ... --pit-lane STR --lock   #
 ## Tried and left out
 
 - **Time gaps.** How many percent slower a driver was than the fastest in qualifying and practice, added to the logistic regression. It got the same number of picks right (569 of 825) and its error did not improve (0.0646 against 0.0645). The positions already seem to say most of it. It may be worth another try with a stronger model.
+- **XGBoost and LightGBM.** Tested on the same 275 races with the same clues. The settings were chosen before seeing any score: 200 small trees (depth 3, or 7 leaves), learning rate 0.03, and a better position could never lower the chance.
+
+  | | Error | Picks right |
+  |---|---|---|
+  | Logistic regression (in use) | 0.0645 | 569 of 825 |
+  | LightGBM | 0.0636 | 571 of 825 |
+  | XGBoost | 0.0635 | 574 of 825 |
+  | LightGBM with time gaps | 0.0639 | 570 of 825 |
+
+  The rule was to switch only if the lower error was clearly more than luck. It was close, but not enough: for XGBoost, the 95% range of the improvement runs from -0.00003 to 0.00195, so it still includes zero.
 
 ## Rules for a fair test
 
