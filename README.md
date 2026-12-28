@@ -2,9 +2,11 @@
 
 Predicts each Formula 1 driver's chance of finishing in the top three, before the race starts.
 
-**Status:** the race data since 2010 is in, and the simple guess is measured. There is no model yet.
+**Status:** the race data since 2010 is in, the simple guess is measured, and a first model is tested against it.
 
 **The number to beat:** in the 352 races from 2010 to 2026, 66.6% of the drivers who started in the first three reached the podium. In 2026 it was 59.4%.
+
+**The first model:** on the 275 races from 2014 to 2026, its three favourites reached the podium 69.0% of the time, against 68.5% for the simple guess in the same races. That is too close to call it better at picking. Its chances are a little more accurate: the average squared error (Brier score) is 0.0645, against 0.0678 for using how often each grid position reached the podium before.
 
 ## The idea
 
@@ -15,7 +17,7 @@ Predicts each Formula 1 driver's chance of finishing in the top three, before th
 
 1. **Data** (started: practice, qualifying, grid and results are in; tyres and weather are not)**.** Find out what is available for races, qualifying, practice, tyres and weather, and store it with one ID per race, driver and team. Note for every value whether it was known before the start.
 2. **Simple guess** (done)**.** Measure how often the first three on the grid reach the podium. Every model is compared with this.
-3. **First model.** Logistic regression: it gives each clue, such as grid position, a weight and adds them up to a chance.
+3. **First model** (done)**.** Logistic regression: it gives each clue, such as grid position, a weight and adds them up to a chance.
 4. **Stronger model.** XGBoost or LightGBM: many small decision trees, each correcting the ones before it. It is only kept if it does better.
 5. **Scorecard.** Show the locked predictions and how they turned out.
 
@@ -33,6 +35,7 @@ You need [uv](https://docs.astral.sh/uv/) for Python and [Node.js](https://nodej
 cd backend
 uv run python -m podium.data
 uv run python -m podium.baseline   # prints the simple guess for each season
+uv run python -m podium.model      # tests the model against it
 ```
 
 Then use two terminals:
@@ -48,13 +51,13 @@ npm install
 npm run dev
 ```
 
-Then open http://localhost:5173. The page shows how good the simple guess is.
+Then open http://localhost:5173. The page compares the model with the simple guess.
 
 Tests: `uv run pytest` in `backend`. Type check and build: `npm run build` in `frontend`.
 
 ## Folders
 
-- `backend/`: Python. Answers the page's questions with FastAPI, loads the race data and will hold the model.
+- `backend/`: Python. Answers the page's questions with FastAPI, loads the race data, and trains and tests the model.
 - `frontend/`: the page, in React and TypeScript.
 
 ## Credits

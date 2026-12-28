@@ -1,0 +1,153 @@
+"""The first model: a logistic regression, tested fairly against the simple guess.
+
+Run it with: uv run python -m podium.model
+
+For every race it learns only from earlier races, just as it would have to in real life, and then
+gives each driver a chance of a podium.
+"""
+
+import json
+import sqlite3
+from collections import defaultdict, deque
+from contextlib import closing
+from math import log
+from pathlib import Path
+
+import numpy as np
+from sklearn.linear_model import LogisticRegression
+from sklearn.pipeline import make_pipeline
+from sklearn.preprocessing import StandardScaler
+
+from podium.data import DATABASE
+
+SCORES = DATABASE.with_name("model_scores.json")
+FIRST_TEST_SEASON = 2014  # The seasons before it are only used to learn from.
+RECENT_RACES = 5
+CLUES = ["grid", "grid (log)", "qualifying (log)", "practice (log)", "driver's recent podiums", "team's recent podiums"]
+
+FINISHED_RACES = """
+SELECT season, race_id, driver_id, team_id, grid_position, qualifying_position,
+       practice_1_position, practice_2_position, practice_3_position, COALESCE(podium, 0)
+FROM races
+JOIN pre_race USING (race_id)
+LEFT JOIN results USING (race_id, driver_id)
+WHERE race_id IN (SELECT race_id FROM results)
+ORDER BY season, round, COALESCE(grid_position, 99), driver_id
+"""
+
+
+def _mean(values) -> float:
+    return sum(values) / len(values) if values else 0.0
+
+
+def load_races(database: Path = DATABASE) -> list[dict]:
+    """Every finished race in order, with the clues for each driver (x) and who got a podium (y)."""
+    grouped: dict[int, list[tuple]] = {}
+    with closing(sqlite3.connect(f"{database.resolve().as_uri()}?mode=ro", uri=True)) as db:
+        for season, race_id, *entry in db.execute(FINISHED_RACES):
+            grouped.setdefault(race_id, []).append((season, *entry))
+
+    driver_form = defaultdict(lambda: deque(maxlen=RECENT_RACES))
+    team_form = defaultdict(lambda: deque(maxlen=RECENT_RACES))
+    races = []
+    for race_id, entries in grouped.items():
+        last = len(entries)
+        clues, grids = [], []
+        for _, driver, team, grid, qualifying, *practice, _ in entries:
+            grid = grid or last  # A start from the pit lane counts as last.
+            practice = [position for position in practice if position]
+            clues.append([
+                grid,
+                log(grid),
+                log(qualifying or last),
+                log(_mean(practice) or grid),
+                _mean(driver_form[driver]),
+                _mean(team_form[team]),
+            ])
+            grids.append(grid)
+        podiums = [entry[-1] for entry in entries]
+        races.append({
+            "race_id": race_id,
+            "season": entries[0][0],
+            "drivers": [entry[1] for entry in entries],
+            "grid": np.array(grids),
+            "x": np.array(clues),
+            "y": np.array(podiums),
+        })
+
+        # Only now, with this race's clues finished, does its result count as recent form.
+        by_team = defaultdict(list)
+        for (_, driver, team, *_), podium in zip(entries, podiums, strict=True):
+            driver_form[driver].append(podium)
+            by_team[team].append(podium)
+        for team, team_podiums in by_team.items():
+            team_form[team].append(_mean(team_podiums))
+    return races
+
+
+def _fit(earlier: list[dict]):
+    model = make_pipeline(StandardScaler(), LogisticRegression(max_iter=1000))
+    return model.fit(np.concatenate([r["x"] for r in earlier]), np.concatenate([r["y"] for r in earlier]))
+
+
+def _grid_chances(earlier: list[dict], grid: np.ndarray) -> np.ndarray:
+    """The simple guess as a chance: how often each grid position reached the podium before."""
+    grids = np.concatenate([r["grid"] for r in earlier])
+    podiums = np.concatenate([r["y"] for r in earlier])
+    return np.array([podiums[grids == g].mean() if (grids == g).any() else 0.0 for g in grid])
+
+
+def predict(races: list[dict], first_season: int = FIRST_TEST_SEASON) -> list[dict]:
+    """Predicts each race from first_season on, learning only from the races before it."""
+    predictions = []
+    for index, race in enumerate(races):
+        if race["season"] >= first_season:
+            predictions.append({
+                "race": race,
+                "model": _fit(races[:index]).predict_proba(race["x"])[:, 1],
+                "guess": _grid_chances(races[:index], race["grid"]),
+            })
+    return predictions
+
+
+def _summary(predictions: list[dict]) -> dict:
+    model_right = guess_right = 0
+    for p in predictions:
+        y = p["race"]["y"]
+        model_right += int(y[np.argsort(-p["model"], kind="stable")[:3]].sum())
+        guess_right += int(y[p["race"]["grid"] <= 3].sum())
+    y = np.concatenate([p["race"]["y"] for p in predictions])
+    error = {name: float(np.mean((np.concatenate([p[name] for p in predictions]) - y) ** 2)) for name in ("model", "guess")}
+    return {
+        "races": len(predictions),
+        "model_hit_rate": model_right / (3 * len(predictions)),
+        "guess_hit_rate": guess_right / (3 * len(predictions)),
+        # Brier score: the average squared gap between the chance and what happened. Lower is better.
+        "model_error": error["model"],
+        "guess_error": error["guess"],
+    }
+
+
+def evaluate(database: Path = DATABASE, first_season: int = FIRST_TEST_SEASON) -> dict:
+    predictions = predict(load_races(database), first_season)
+    if not predictions:
+        raise ValueError("There are no races to test on")
+    seasons = sorted({p["race"]["season"] for p in predictions})
+    return {
+        "overall": _summary(predictions),
+        "seasons": [
+            {"season": season, **_summary([p for p in predictions if p["race"]["season"] == season])}
+            for season in seasons
+        ],
+    }
+
+
+if __name__ == "__main__":
+    scores = evaluate()
+    SCORES.write_text(json.dumps(scores, indent=2))
+    print("Season  Races  Model right  Guess right  Model error  Guess error")
+    for row in [*scores["seasons"], {"season": "All", **scores["overall"]}]:
+        print(
+            f"{row['season']:<6}  {row['races']:>5}  {row['model_hit_rate']:>11.1%}  {row['guess_hit_rate']:>11.1%}"
+            f"  {row['model_error']:>11.4f}  {row['guess_error']:>11.4f}"
+        )

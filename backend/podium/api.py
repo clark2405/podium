@@ -1,8 +1,10 @@
 """What the page can ask the backend. Start it with: uv run uvicorn podium.api:app --reload"""
 
+import json
+
 from fastapi import FastAPI, HTTPException
 
-from podium import baseline, data
+from podium import baseline, data, model
 
 app = FastAPI(title="Podium")
 
@@ -19,3 +21,11 @@ def simple_guess() -> dict:
     if not data.DATABASE.exists():
         raise HTTPException(503, "There is no data yet. Run: uv run python -m podium.data")
     return baseline.measure(data.DATABASE)
+
+
+@app.get("/api/model")
+def model_scores() -> dict:
+    """How the model did against the simple guess, as measured by podium.model."""
+    if not model.SCORES.exists():
+        raise HTTPException(503, "The model has not been tested yet. Run: uv run python -m podium.model")
+    return json.loads(model.SCORES.read_text())
