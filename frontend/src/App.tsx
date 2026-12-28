@@ -1,5 +1,9 @@
 import { useEffect, useState } from 'react'
 import { percent } from './format'
+import { GridBuilder } from './GridBuilder'
+import { Picks } from './Picks'
+import type { Playground } from './playground'
+import { Countdown } from './Countdown'
 import { Scorecard, type ScorecardData } from './Scorecard'
 
 type Score = { races: number; hit_rate: number; all_three_right: number }
@@ -29,6 +33,7 @@ export function App() {
   const [baseline, setBaseline] = useState<Baseline>()
   const [model, setModel] = useState<Model>()
   const [scorecard, setScorecard] = useState<ScorecardData>()
+  const [playground, setPlayground] = useState<Playground | null>(null)
   const [scorecardProblem, setScorecardProblem] = useState<string>()
   const [problem, setProblem] = useState<string>()
   const [modelProblem, setModelProblem] = useState<string>()
@@ -36,6 +41,8 @@ export function App() {
   useEffect(() => {
     load<Baseline>('baseline').then(setBaseline).catch((error) => setProblem(explain(error)))
     load<ScorecardData>('scorecard').then(setScorecard).catch((error) => setScorecardProblem(explain(error)))
+    // Without it the rest of the page still works, so a problem here stays silent.
+    load<Playground | null>('playground').then(setPlayground).catch(() => {})
     load<Model>('model').then(setModel).catch((error) => setModelProblem(explain(error)))
   }, [])
 
@@ -45,6 +52,9 @@ export function App() {
         <h1>Podium</h1>
         <p>Each driver's chance of a top-three finish, locked in before the race starts.</p>
       </header>
+      {scorecard?.next_race && <Countdown {...scorecard.next_race} />}
+      {playground && <GridBuilder {...playground} />}
+      {playground && scorecard && <Picks race={playground} finished={scorecard.races} />}
       {scorecard ? <Scorecard {...scorecard} /> : <p role="status">{scorecardProblem ?? 'Loading…'}</p>}
       {model ? <FirstModel {...model} /> : <p role="status">{modelProblem ?? 'Loading…'}</p>}
       {baseline ? <SimpleGuess {...baseline} /> : <p role="status">{problem ?? 'Loading…'}</p>}

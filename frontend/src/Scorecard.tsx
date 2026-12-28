@@ -1,6 +1,6 @@
 import type { CSSProperties } from 'react'
-import { Countdown } from './Countdown'
 import { chanceText, when } from './format'
+import { Steps } from './Steps'
 import { team } from './teams'
 
 type Driver = {
@@ -13,7 +13,7 @@ type Driver = {
   podium?: boolean
 }
 type Scores = Record<'model' | 'challenger' | 'guess', { right: number; error: number }>
-type Race = {
+export type Race = {
   race_id: number
   season: number
   name: string
@@ -29,12 +29,10 @@ export type ScorecardData = {
   replay: Race | null
 }
 
-export function Scorecard({ next_race, totals, races, replay }: ScorecardData) {
+export function Scorecard({ totals, races, replay }: ScorecardData) {
   const [latest, ...older] = races
   return (
     <>
-      {next_race && <Countdown {...next_race} />}
-
       {latest && (
         <section>
           <p className="quiet">Locked {when(latest.locked_at!)} your time</p>
@@ -47,17 +45,19 @@ export function Scorecard({ next_race, totals, races, replay }: ScorecardData) {
 
       {!latest && replay && (
         <section>
-          <p className="quiet">
-            <strong className="tag">Replay</strong> Made after the race, so it does not count
-          </p>
-          <h2>
-            {replay.name} {replay.season}
-          </h2>
+          <h2>How it did last time</h2>
           <p>
-            No 2027 prediction is locked yet. Until then, this is what the model would have said about the
-            latest race, using only what was known before the start.
+            No 2027 prediction is locked yet. This is a <strong className="tag">Replay</strong> of the{' '}
+            {replay.name} {replay.season}: what the model would have said, using only what was known before
+            the start. It does not count for the scorecard.
           </p>
-          <Prediction race={replay} />
+          <p>
+            <strong>{outcome(replay)}</strong>
+          </p>
+          <details>
+            <summary>Show every driver</summary>
+            <Tower race={replay} />
+          </details>
         </section>
       )}
 
@@ -124,21 +124,9 @@ function Totals({ races, scores }: { races: number; scores: Scores }) {
 }
 
 function Prediction({ race }: { race: Race }) {
-  const [first, second, third] = race.drivers
   return (
     <>
-      <ol className="steps" aria-label="The three drivers most likely to reach the podium">
-        {[first, second, third].map((driver, index) => (
-          <li key={driver.driver_id} className={`step step-${index + 1}`}>
-            <span className="step-name">{driver.name}</span>
-            <span className="quiet">{team(driver.team_id).name}</span>
-            <span className="block">
-              <b>{chanceText(driver.chance)}</b>
-              {race.finished && <span>{driver.podium ? '✓ Podium' : '✗ No podium'}</span>}
-            </span>
-          </li>
-        ))}
-      </ol>
+      <Steps drivers={race.drivers.slice(0, 3)} finished={race.finished} />
       {race.finished && <p className="outcome">{outcome(race)}</p>}
       <Tower race={race} />
       <p className="quiet">

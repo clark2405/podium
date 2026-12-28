@@ -7,13 +7,18 @@ import json
 import sys
 from pathlib import Path
 
-from podium import baseline, model, scorecard
+from podium import baseline, model, playground, scorecard
 
 
 def export(folder: Path) -> None:
     """Writes one file for each question the page asks, with the same answer as the backend."""
     folder.mkdir(parents=True, exist_ok=True)
-    answers = {"baseline": baseline.measure(), "model": model.evaluate(), "scorecard": scorecard.score()}
+    answers = {
+        "baseline": baseline.measure(),
+        "model": model.evaluate(),
+        "scorecard": scorecard.score(),
+        "playground": playground.playground(),
+    }
     for name, answer in answers.items():
         (folder / f"{name}.json").write_text(json.dumps(answer, ensure_ascii=False), encoding="utf-8")
 

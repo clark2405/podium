@@ -2,11 +2,12 @@ import json
 import sqlite3
 from contextlib import closing
 from datetime import UTC, date, datetime, timedelta
+from math import exp, log
 
 import pytest
 import yaml
 
-from podium import data, predict, scorecard
+from podium import data, playground, predict, scorecard
 
 NAMES = ["aa", "bb", "cc", "dd", "ee", "ff"]
 START = datetime(2027, 3, 14, 15, 0, tzinfo=UTC)
@@ -122,3 +123,20 @@ def test_each_contender_is_scored_on_its_own_picks():
     scorecard._mark(race, {"b", "c", "d"})
     assert {name: score["right"] for name, score in race["scores"].items()} == {"model": 2, "challenger": 3, "guess": 2}
     assert race["scores"]["guess"]["error"] == pytest.approx(0.25)
+
+
+def test_the_page_gets_the_same_chances_as_a_real_prediction(world, monkeypatch):
+    source, database = world
+    folder, race = predict._races(source, 2027)[0]
+    team = {"entrantId": "x", "constructorId": "team", "drivers": [{"driverId": name} for name in NAMES]}
+    write(folder.parents[1] / "entrants.yml", [team])
+    monkeypatch.setattr(predict, "next_race", lambda now, source: (folder, race))
+    page = playground.playground(database, source)
+    order = [driver["driver_id"] for driver in page["drivers"]]
+
+    real = predict.predict_race(folder, race, grid=order, qualifying=order, source=source, database=database)
+    real = {row["driver_id"]: row["chance"] for row in real["drivers"]}
+    for place, driver in enumerate(page["drivers"], 1):
+        clues = [place, log(place), log(place), log(place), driver["driver_form"], driver["team_form"]]
+        total = page["intercept"] + sum(w * clue for w, clue in zip(page["weights"], clues, strict=True))
+        assert 1 / (1 + exp(-total)) == pytest.approx(real[driver["driver_id"]], abs=1e-4)
