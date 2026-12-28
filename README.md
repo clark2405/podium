@@ -25,6 +25,11 @@ Predicts each Formula 1 driver's chance of finishing in the top three, before th
 
 ## The online page
 
+Visitors can use it, not only read it:
+
+- **Build your own grid.** Drag the drivers and the model works out everyone's podium chance right away. The model runs in the browser, from the numbers in `podium.playground`.
+- **You against the model.** Pick three drivers before each race. The picks are only saved in the browser, and are compared with the model once a race with a locked prediction is finished.
+
 GitHub builds the page again after every change to `main` and once a day, with the newest race data (`.github/workflows/page.yml`). There is no backend online: `podium.export` saves the answers as files and the page reads those.
 
 ## Predict a race
