@@ -21,6 +21,10 @@ Predicts each Formula 1 driver's chance of finishing in the top three, before th
 4. **Stronger model.** XGBoost or LightGBM: many small decision trees, each correcting the ones before it. It is only kept if it does better.
 5. **Scorecard.** Show the locked predictions and how they turned out.
 
+## Tried and left out
+
+- **Time gaps.** How many percent slower a driver was than the fastest in qualifying and practice, added to the logistic regression. It got the same number of picks right (569 of 825) and its error did not improve (0.0646 against 0.0645). The positions already seem to say most of it. It may be worth another try with a stronger model.
+
 ## Rules for a fair test
 
 - **No peeking.** A prediction only uses what was known before the start. Anything else is called data leakage, and makes a model look better than it is.
