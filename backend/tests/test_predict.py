@@ -1,0 +1,109 @@
+import json
+import sqlite3
+from contextlib import closing
+from datetime import UTC, date, datetime, timedelta
+
+import pytest
+import yaml
+
+from podium import data, predict, scorecard
+
+NAMES = ["aa", "bb", "cc", "dd", "ee", "ff"]
+START = datetime(2027, 3, 14, 15, 0, tzinfo=UTC)
+
+
+def write(path, content):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(yaml.safe_dump(content))
+
+
+def rows(drivers):
+    return [{"driverId": d, "constructorId": "team", "position": n} for n, d in enumerate(drivers, 1)]
+
+
+@pytest.fixture
+def world(tmp_path):
+    """Four finished races in 2026 and one still to come in 2027, stored the way F1DB does."""
+    source, database = tmp_path / "f1db", tmp_path / "podium.db"
+    base = source / "src/data"
+    write(base / "grands-prix/test.yml", {"fullName": "Test Grand Prix"})
+    for name in NAMES:
+        write(base / f"drivers/{name}.yml", {"name": name.title(), "abbreviation": name.upper() + "X"})
+    for season, number in [(2026, 1), (2026, 2), (2026, 3), (2026, 4), (2027, 1)]:
+        folder = base / f"seasons/{season}/races/{number:02}-test"
+        race = {"id": season * 100 + number, "round": number, "date": date(season, 3, 13 + number),
+                "time": 900, "grandPrixId": "test", "circuitId": "test"}
+        write(folder / "race.yml", race)
+        write(folder / "qualifying-results.yml", rows(NAMES))
+        if season == 2026:
+            write(folder / "starting-grid-positions.yml", rows(NAMES))
+            write(folder / "race-results.yml", rows(NAMES[number % 2:] + NAMES[: number % 2]))
+    data.build(source, database)
+    return source, database
+
+
+def upcoming(world, **typed):
+    source, database = world
+    folder, race = predict.next_race(START - timedelta(hours=1), source)
+    return predict.predict_race(folder, race, source=source, database=database, **typed)
+
+
+def test_start_times_are_read_both_ways():
+    assert predict._start({"date": date(2027, 3, 14), "time": 900}) == START
+    assert predict._start({"date": date(2027, 3, 14), "time": "05:00"}).hour == 5
+
+
+def test_uses_the_typed_grid(world):
+    prediction = upcoming(world, grid=["bbx", "AAX", "cc", "DDX", "EEX"], pit_lane=["FFX"])
+    grid = {row["driver_id"]: row["grid"] for row in prediction["drivers"]}
+    assert grid == {"bb": 1, "aa": 2, "cc": 3, "dd": 4, "ee": 5, "ff": None}
+    assert prediction["start"] == START.isoformat()
+    chances = [row["chance"] for row in prediction["drivers"]]
+    assert chances == sorted(chances, reverse=True)
+
+
+@pytest.mark.parametrize("typed", [{}, {"grid": ["AAX", "AAX"]}, {"grid": ["AAX", "ZZZ"]}])
+def test_refuses_a_missing_or_wrong_grid(world, typed):
+    with pytest.raises(predict.CannotPredict):
+        upcoming(world, **typed)
+
+
+def test_the_result_of_the_race_is_never_used(world):
+    source, database = world
+    folder, race = predict._races(source, 2026)[3]
+    before = predict.predict_race(folder, race, source=source, database=database)
+    write(folder / "race-results.yml", rows(NAMES[::-1]))
+    data.build(source, database)
+    assert predict.predict_race(folder, race, source=source, database=database) == before
+
+
+def test_locks_once_and_only_before_the_start(world, tmp_path):
+    prediction = upcoming(world, grid=NAMES)
+    folder = tmp_path / "predictions"
+    with pytest.raises(predict.CannotPredict, match="already started"):
+        predict.lock(prediction, START, folder)
+    path = predict.lock(prediction, START - timedelta(minutes=1), folder)
+    saved = path.read_text()
+    with pytest.raises(predict.CannotPredict, match="already locked"):
+        predict.lock(prediction, START - timedelta(minutes=1), folder)
+    assert path.read_text() == saved
+
+
+def test_scorecard_fills_in_after_the_race(world, tmp_path):
+    source, database = world
+    folder = tmp_path / "predictions"
+    assert scorecard.score(folder, database, source)["totals"] is None
+    path = predict.lock(upcoming(world, grid=NAMES), START - timedelta(minutes=1), folder)
+    waiting = scorecard.score(folder, database, source)
+    assert waiting["totals"] is None and not waiting["races"][0]["finished"]
+
+    with closing(sqlite3.connect(database)) as db, db:
+        for n, driver in enumerate(["aa", "bb", "ff"], 1):
+            db.execute("INSERT INTO results VALUES (202701, ?, ?, ?, 1)", (driver, n, str(n)))
+    done = scorecard.score(folder, database, source)
+    assert done["totals"]["races"] == 1
+    assert done["totals"]["guess_right"] == 2
+
+    late = json.loads(path.read_text()) | {"locked_at": START.isoformat()}
+    path.write_text(json.dumps(late))
+    assert scorecard.score(folder, database, source)["races"] == []

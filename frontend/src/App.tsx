@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { Scorecard, type ScorecardData } from './Scorecard'
 
 type Score = { races: number; hit_rate: number; all_three_right: number }
 type Baseline = { overall: Score; seasons: (Score & { season: number })[] }
@@ -22,11 +23,14 @@ const explain = (error: unknown) =>
 export function App() {
   const [baseline, setBaseline] = useState<Baseline>()
   const [model, setModel] = useState<Model>()
+  const [scorecard, setScorecard] = useState<ScorecardData>()
+  const [scorecardProblem, setScorecardProblem] = useState<string>()
   const [problem, setProblem] = useState<string>()
   const [modelProblem, setModelProblem] = useState<string>()
 
   useEffect(() => {
     load<Baseline>('/api/baseline').then(setBaseline).catch((error) => setProblem(explain(error)))
+    load<ScorecardData>('/api/scorecard').then(setScorecard).catch((error) => setScorecardProblem(explain(error)))
     load<Model>('/api/model').then(setModel).catch((error) => setModelProblem(explain(error)))
   }, [])
 
@@ -36,6 +40,7 @@ export function App() {
       <p>Each driver's chance of a top-three finish, locked in before the race starts.</p>
       {baseline ? (
         <>
+          {scorecard ? <Scorecard {...scorecard} /> : <p role="status">{scorecardProblem ?? 'Loading…'}</p>}
           <SimpleGuess {...baseline} />
           {model ? <FirstModel {...model} /> : <p role="status">{modelProblem ?? 'Loading…'}</p>}
           <p>

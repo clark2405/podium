@@ -31,7 +31,7 @@ SELECT season, race_id, driver_id, team_id, grid_position, qualifying_position,
 FROM races
 JOIN pre_race USING (race_id)
 LEFT JOIN results USING (race_id, driver_id)
-WHERE race_id IN (SELECT race_id FROM results)
+WHERE race_id IN (SELECT race_id FROM results) AND (season, round) < (?, ?)
 ORDER BY season, round, COALESCE(grid_position, 99), driver_id
 """
 
@@ -40,12 +40,18 @@ def _mean(values) -> float:
     return sum(values) / len(values) if values else 0.0
 
 
-def load_races(database: Path = DATABASE) -> list[dict]:
-    """Every finished race in order, with the clues for each driver (x) and who got a podium (y)."""
+def load_races(database: Path = DATABASE, before: tuple[int, int] = (9999, 0), upcoming: list[tuple] = ()) -> list[dict]:
+    """Every finished race in order, with the clues for each driver (x) and who got a podium (y).
+
+    Races from the season and round in before on are left out. upcoming adds one race at the end that
+    has no result yet: a (driver, team, grid, qualifying, practice 1, 2, 3) for each driver in it.
+    """
     grouped: dict[int, list[tuple]] = {}
     with closing(sqlite3.connect(f"{database.resolve().as_uri()}?mode=ro", uri=True)) as db:
-        for season, race_id, *entry in db.execute(FINISHED_RACES):
+        for season, race_id, *entry in db.execute(FINISHED_RACES, before):
             grouped.setdefault(race_id, []).append((season, *entry))
+    if upcoming:
+        grouped[-1] = [(before[0], *entry, 0) for entry in upcoming]
 
     driver_form = defaultdict(lambda: deque(maxlen=RECENT_RACES))
     team_form = defaultdict(lambda: deque(maxlen=RECENT_RACES))
@@ -97,16 +103,19 @@ def _grid_chances(earlier: list[dict], grid: np.ndarray) -> np.ndarray:
     return np.array([podiums[grids == g].mean() if (grids == g).any() else 0.0 for g in grid])
 
 
+def predict_next(races: list[dict]) -> tuple[np.ndarray, np.ndarray]:
+    """The model's and the simple guess's chances for the last race, learning only from the others."""
+    *earlier, race = races
+    return _fit(earlier).predict_proba(race["x"])[:, 1], _grid_chances(earlier, race["grid"])
+
+
 def predict(races: list[dict], first_season: int = FIRST_TEST_SEASON) -> list[dict]:
     """Predicts each race from first_season on, learning only from the races before it."""
     predictions = []
     for index, race in enumerate(races):
         if race["season"] >= first_season:
-            predictions.append({
-                "race": race,
-                "model": _fit(races[:index]).predict_proba(race["x"])[:, 1],
-                "guess": _grid_chances(races[:index], race["grid"]),
-            })
+            model, guess = predict_next(races[: index + 1])
+            predictions.append({"race": race, "model": model, "guess": guess})
     return predictions
 
 

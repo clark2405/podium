@@ -26,3 +26,12 @@ td {
 th:first-child {
   text-align: left;
 }
+
+details {
+  margin: 1rem 0;
+}
+
+summary {
+  cursor: pointer;
+  font-weight: 600;
+}

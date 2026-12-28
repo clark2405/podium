@@ -4,7 +4,7 @@ import json
 
 from fastapi import FastAPI, HTTPException
 
-from podium import baseline, data, model
+from podium import baseline, data, model, scorecard
 
 app = FastAPI(title="Podium")
 
@@ -29,3 +29,9 @@ def model_scores() -> dict:
     if not model.SCORES.exists():
         raise HTTPException(503, "The model has not been tested yet. Run: uv run python -m podium.model")
     return json.loads(model.SCORES.read_text())
+
+
+@app.get("/api/scorecard")
+def season_scorecard() -> dict:
+    """The locked predictions, and how they turned out."""
+    return scorecard.score()
