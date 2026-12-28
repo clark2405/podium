@@ -83,11 +83,11 @@ export function Scorecard({ next_race, totals, races, replay }: ScorecardData) {
 
 const outcome = ({ scores }: Race) =>
   scores &&
-  `Model ${scores.model.right} of 3, XGBoost ${scores.challenger.right} of 3, simple guess ${scores.guess.right} of 3`
+  `Model ${scores.model.right} of 3, blend ${scores.challenger.right} of 3, simple guess ${scores.guess.right} of 3`
 
 const CONTENDERS = [
   ['model', 'Model'],
-  ['challenger', 'XGBoost'],
+  ['challenger', 'Blend'],
   ['guess', 'Simple guess'],
 ] as const
 
@@ -142,8 +142,9 @@ function Prediction({ race }: { race: Race }) {
       {race.finished && <p className="outcome">{outcome(race)}</p>}
       <Tower race={race} />
       <p className="quiet">
-        The percentages are podium chances. XGBoost is a stronger kind of model that did slightly better on
-        old races, but not clearly, so 2027 compares the two on races neither has seen.
+        The percentages are podium chances. The blend averages the model with a stronger one, XGBoost, and
+        also looks at recent finishes. It did a little better on old races, but not clearly, so 2027
+        compares the two on races neither has seen.
       </p>
     </>
   )
@@ -157,7 +158,7 @@ function Tower({ race }: { race: Race }) {
           <th scope="col">Driver</th>
           <th scope="col">Grid</th>
           <th scope="col" className="bar-head">Model</th>
-          <th scope="col">XGBoost</th>
+          <th scope="col">Blend</th>
           {race.finished && <th scope="col">Podium</th>}
         </tr>
       </thead>

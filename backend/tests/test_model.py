@@ -60,3 +60,12 @@ def test_api(tmp_path, monkeypatch):
     assert client.get("/api/model").status_code == 503
     model.SCORES.write_text(json.dumps({"overall": {}, "seasons": []}))
     assert client.get("/api/model").json() == {"overall": {}, "seasons": []}
+
+
+def test_the_challenger_shares_out_three_places_without_peeking(database):
+    before = model.challenge(model.load_races(database, (2014, 4)))
+    assert before.sum() == pytest.approx(3)
+    db = sqlite3.connect(database)
+    db.execute("UPDATE results SET podium = 1 - podium, finish_position = 9 - finish_position WHERE race_id >= 10")
+    db.commit()
+    np.testing.assert_array_equal(model.challenge(model.load_races(database, (2014, 4))), before)

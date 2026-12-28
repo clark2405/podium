@@ -192,7 +192,7 @@ def main() -> None:
 
         label = " (REPLAY, not a real prediction)" if args.replay else ""
         print(f"{prediction['name']} {prediction['season']}, starts {prediction['start']}{label}")
-        print(" Model  XGBoost")
+        print(" Model    Blend")
         for row in prediction["drivers"]:
             print(f"{row['chance']:>6.1%}  {row['challenger_chance']:>7.1%}  {row['name']:<20} grid {row['grid'] or 'pit lane'}")
         print("Used:", ", ".join(prediction["sessions_used"]))
