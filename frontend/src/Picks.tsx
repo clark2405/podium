@@ -46,8 +46,8 @@ export function Picks({ race, finished }: { race: Playground; finished: Race[] }
 
   const left = 3 - picks.length
   return (
-    <section>
-      <h2>You against the model</h2>
+    <section id="picks">
+      <h2>Your podium for the next race</h2>
       <p>
         Pick the three drivers you expect on the podium at the {race.name}, in any order. You can change them
         until the race starts on {when(race.start)}.

@@ -3,9 +3,15 @@ import { team } from './teams'
 
 type Favourite = { driver_id: string; name: string; team_id: string; chance: number; podium?: boolean }
 
-export function Steps({ drivers, finished = false }: { drivers: Favourite[]; finished?: boolean }) {
+type Props = { drivers: Favourite[]; finished?: boolean; label?: string }
+
+export function Steps({
+  drivers,
+  finished = false,
+  label = 'The three drivers most likely to reach the podium',
+}: Props) {
   return (
-    <ol className="steps" aria-label="The three drivers most likely to reach the podium">
+    <ol className="steps" aria-label={label}>
       {drivers.map((driver, index) => (
         <li key={index} className={`step step-${index + 1}`}>
           <span className="step-name">{driver.name}</span>

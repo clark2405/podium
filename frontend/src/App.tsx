@@ -1,5 +1,7 @@
 import { useEffect, useState } from 'react'
 import { percent } from './format'
+import { load, UNREACHABLE } from './api'
+import { Game } from './Game'
 import { GridBuilder } from './GridBuilder'
 import { Picks } from './Picks'
 import { ModelStory, type Model } from './ModelStory'
@@ -9,21 +11,6 @@ import { Scorecard, type ScorecardData } from './Scorecard'
 
 type Score = { races: number; hit_rate: number; all_three_right: number }
 type Baseline = { overall: Score; seasons: (Score & { season: number })[] }
-
-const UNREACHABLE = import.meta.env.PROD
-  ? 'The page could not load its data. Try again in a moment.'
-  : 'The backend cannot be reached. Start it first, then reload this page.'
-
-// Online there is no backend: the answers are files, saved when the page was built.
-const address = (name: string) =>
-  import.meta.env.PROD ? `${import.meta.env.BASE_URL}api/${name}.json` : `/api/${name}`
-
-async function load<T>(name: string): Promise<T> {
-  const response = await fetch(address(name))
-  if (response.ok) return response.json()
-  const body = await response.json().catch(() => null)
-  throw new Error(typeof body?.detail === 'string' ? body.detail : UNREACHABLE)
-}
 
 const explain = (error: unknown) =>
   error instanceof Error && !(error instanceof TypeError) ? error.message : UNREACHABLE
@@ -53,9 +40,16 @@ export function App() {
           A machine learning model gives every Formula 1 driver a chance of reaching the podium, locked in
           before the race starts.
         </p>
+        <nav aria-label="On this page">
+          <a href="#build">Build a grid</a>
+          <a href="#game">Beat the model</a>
+          <a href="#picks">Your picks</a>
+          <a href="#learning">Machine learning</a>
+        </nav>
       </header>
       {scorecard?.next_race && <Countdown {...scorecard.next_race} />}
       {playground && <GridBuilder {...playground} />}
+      <Game />
       {playground && scorecard && <Picks race={playground} finished={scorecard.races} />}
       {model ? <ModelStory {...model} /> : <p role="status">{modelProblem ?? 'Loading…'}</p>}
       {scorecard ? <Scorecard {...scorecard} /> : <p role="status">{scorecardProblem ?? 'Loading…'}</p>}

@@ -4,7 +4,7 @@ import json
 
 from fastapi import FastAPI, HTTPException
 
-from podium import baseline, data, model, playground, scorecard
+from podium import baseline, data, games, model, playground, scorecard
 
 app = FastAPI(title="Podium")
 
@@ -41,3 +41,9 @@ def season_scorecard() -> dict:
 def try_a_grid() -> dict | None:
     """The model as plain numbers, for trying a grid on the page."""
     return playground.playground()
+
+
+@app.get("/api/games")
+def past_races() -> dict | None:
+    """The past races of the game, with the chances the model gave."""
+    return games.games()

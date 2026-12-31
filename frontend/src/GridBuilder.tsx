@@ -101,7 +101,7 @@ export function GridBuilder(model: Playground) {
   }
 
   return (
-    <section>
+    <section id="build">
       <h2>Build your own grid</h2>
       <p>
         Who starts where at the {model.name}? Drag the drivers by the handle, and the model works out
