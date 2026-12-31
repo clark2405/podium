@@ -37,7 +37,9 @@ GitHub builds the page again after every change to `main` and once a day, with t
 
 ## Predict a race
 
-After qualifying, type the starting grid from first to last. F1DB only adds the grid after the race, so it cannot be looked up in time.
+**Without a computer:** on GitHub, open [Actions > Predict a race](https://github.com/clark2405/podium/actions/workflows/lock.yml) and tap **Run workflow**. Type the grid, or drag it into place on the page and use **Copy**. Without **Lock it** the run only shows the chances. With it, the prediction is saved on `main` and the page is updated. Only people who can change this repository can do this.
+
+**On a computer:** after qualifying, type the starting grid from first to last. F1DB only adds the grid after the race, so it cannot be looked up in time.
 
 ```bash
 cd backend

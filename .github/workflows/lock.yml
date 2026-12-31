@@ -1,0 +1,51 @@
+# A form for predicting the next race without a computer: Actions > Predict a race > Run workflow.
+# Without "lock" it only shows the chances. With it, the prediction is saved on main and appears on the page.
+name: Predict a race
+
+on:
+  workflow_dispatch:
+    inputs:
+      grid:
+        description: "Starting grid, first to last: VER NOR PIA ..."
+        required: true
+        type: string
+      pit_lane:
+        description: "Starting from the pit lane (leave empty if nobody)"
+        type: string
+      qualifying:
+        description: "Qualifying, first to last (only if asked for)"
+        type: string
+      lock:
+        description: "Lock it. This cannot be changed afterwards"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write # To save the prediction on main.
+  actions: write # To start the workflow that updates the page.
+
+concurrency:
+  group: lock
+  cancel-in-progress: false
+
+jobs:
+  predict:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10.4.2
+      - name: Predict
+        # What was typed only reaches the script as variables, so it can never run as a command.
+        env:
+          GRID: ${{ inputs.grid }}
+          PIT_LANE: ${{ inputs.pit_lane }}
+          QUALIFYING: ${{ inputs.qualifying }}
+          LOCK: ${{ inputs.lock }}
+        run: .github/predict.sh
+      - name: Save the prediction
+        if: inputs.lock
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: .github/save-prediction.sh

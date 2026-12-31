@@ -12,6 +12,7 @@ before the start. Replaying a finished race never saves anything:
 
 import argparse
 import json
+import os
 import subprocess
 from datetime import UTC, datetime, time
 from pathlib import Path
@@ -203,8 +204,10 @@ def main() -> None:
 
         if args.lock:
             path = lock(prediction, datetime.now(UTC)).relative_to(data.ROOT)
-            print(f"Locked in {path}. Push it to GitHub before the start:")
-            print(f'  cd .. && git add {path} && git commit -m "Lock the {prediction["name"]} prediction" && git push')
+            print(f"Locked in {path}.")
+            if "GITHUB_ACTIONS" not in os.environ:  # The form on GitHub saves it by itself.
+                print("Push it to GitHub before the start:")
+                print(f'  cd .. && git add {path} && git commit -m "Lock the {prediction["name"]} prediction" && git push')
     except CannotPredict as problem:
         raise SystemExit(str(problem)) from None
     except subprocess.CalledProcessError:

@@ -57,6 +57,7 @@ def playground(database: Path | None = None, source: Path | None = None) -> dict
     scaler, logistic = model._fit(earlier)
     with closing(sqlite3.connect(f"{database.resolve().as_uri()}?mode=ro", uri=True)) as db:
         latest_races = {driver: _latest_races(db, driver, (season, race["round"]), source) for driver in order}
+    about = {driver: data._read(source / "src/data/drivers" / f"{driver}.yml") for driver in order}
     # Clues on the page are not scaled first, so the scaling moves into the weights.
     weights = logistic.coef_[0] / scaler.scale_
     return {
@@ -68,7 +69,8 @@ def playground(database: Path | None = None, source: Path | None = None) -> dict
         "drivers": [
             {
                 "driver_id": driver,
-                "name": data._read(source / "src/data/drivers" / f"{driver}.yml")["name"],
+                "name": about[driver]["name"],
+                "code": about[driver]["abbreviation"],
                 "team_id": teams[driver],
                 "driver_form": float(clues[4]),
                 "team_form": float(clues[5]),

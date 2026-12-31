@@ -1,6 +1,7 @@
 export type Entry = {
   driver_id: string
   name: string
+  code: string
   team_id: string
   driver_form: number
   team_form: number

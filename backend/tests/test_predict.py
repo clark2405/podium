@@ -131,13 +131,14 @@ def test_the_page_gets_the_same_chances_as_a_real_prediction(world, monkeypatch)
     monkeypatch.setattr(predict, "next_race", lambda now, source: (folder, race))
     page = playground.playground(database, source)
     order = [driver["driver_id"] for driver in page["drivers"]]
+    codes = [driver["code"] for driver in page["drivers"]]  # What the copy button gives.
     first = next(driver for driver in page["drivers"] if driver["driver_id"] == "aa")
     assert [race["outcome"] for race in first["latest_races"]] == ["1", "6", "1", "6"]  # Newest first.
     assert first["latest_races"][0] == {
         "season": 2026, "name": "Test Grand Prix", "grid": 1, "outcome": "1", "podium": True,
     }
 
-    real = predict.predict_race(folder, race, grid=order, qualifying=order, source=source, database=database)
+    real = predict.predict_race(folder, race, grid=codes, qualifying=codes, source=source, database=database)
     real = {row["driver_id"]: row["chance"] for row in real["drivers"]}
     for place, driver in enumerate(page["drivers"], 1):
         clues = [place, log(place), log(place), log(place), driver["driver_form"], driver["team_form"]]

@@ -23,6 +23,7 @@ export function GridBuilder(model: Playground) {
   const [order, setOrder] = useState(model.drivers)
   const [drag, setDrag] = useState<{ from: number; to: number } | null>(null)
   const [said, setSaid] = useState('')
+  const [copied, setCopied] = useState('')
   const [openId, setOpenId] = useState(driverInAddress)
   const list = useRef<HTMLOListElement>(null)
 
@@ -93,6 +94,16 @@ export function GridBuilder(model: Playground) {
     setSaid(`${order[from].name} starts in place ${to + 1}, podium chance ${chance}`)
   }
 
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(order.map(({ code }) => code).join(' '))
+      setCopied('Copied')
+    } catch {
+      setCopied('Copying was not allowed')
+    }
+    setTimeout(() => setCopied(''), 2500)
+  }
+
   function onKey(event: KeyboardEvent, from: number) {
     const step = { ArrowUp: -1, ArrowDown: 1 }[event.key]
     if (!step) return
@@ -114,6 +125,9 @@ export function GridBuilder(model: Playground) {
         </button>
         <button type="button" onClick={() => setOrder(model.drivers)}>
           Latest grid
+        </button>
+        <button type="button" onClick={copy} aria-live="polite">
+          {copied || 'Copy'}
         </button>
       </p>
       <ol className="grid" ref={list}>
