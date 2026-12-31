@@ -784,3 +784,76 @@ button:disabled {
   opacity: 1;
   color: var(--quiet);
 }
+
+/* The time machine */
+.travel {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.6rem;
+  margin-top: 1.25rem;
+}
+
+.travel label {
+  display: flex;
+  flex-direction: column;
+  color: var(--quiet);
+  font-size: 0.9rem;
+}
+
+select {
+  min-height: 2.75rem;
+  max-width: 100%;
+  padding: 0.4rem 0.6rem;
+  border: 1.5px solid var(--ink);
+  border-radius: 4px;
+  background: var(--ground);
+  color: var(--ink);
+  font: inherit;
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.race-name {
+  font-size: 1.6rem;
+  scroll-margin-top: 1.5rem;
+}
+
+.race-name:focus {
+  outline: none;
+}
+
+.two {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(20rem, 100%), 1fr));
+  gap: 0 2rem;
+}
+
+.surprises {
+  margin: 0.75rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.surprises button {
+  display: grid;
+  grid-template-columns: 3.6rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  padding: 0.5rem 0;
+  border: 0;
+  border-bottom: 1px solid var(--line);
+  border-radius: 0;
+  text-align: left;
+}
+
+.surprises b {
+  font-size: 1.5rem;
+  font-stretch: 80%;
+}
+
+.surprises .quiet {
+  display: block;
+  line-height: 1.3;
+}

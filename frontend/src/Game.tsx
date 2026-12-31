@@ -1,11 +1,8 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react'
-import { load } from './api'
+import { loadGames, modelPicks, type Games, type PastRace } from './games'
 import { Steps } from './Steps'
 import { team } from './teams'
 
-type Row = [id: string, team: string, grid: number | null, podiums: number, chance: number, place: number]
-type PastRace = { id: number; season: number; name: string; drivers: Row[] }
-type Games = { drivers: Record<string, string>; teams: Record<string, string>; races: PastRace[] }
 type Score = { you: number; model: number; seen: number[] }
 
 const KEY = 'podium-game'
@@ -36,9 +33,6 @@ function drawRace(races: PastRace[], seen: number[]) {
   return from[Math.floor(Math.random() * from.length)]
 }
 
-const modelPicks = (race: PastRace) =>
-  [...race.drivers].sort((a, b) => b[4] - a[4]).slice(0, 3).map(([id]) => id)
-
 const countRight = (race: PastRace, picks: string[]) =>
   race.drivers.filter(([id, , , , , place]) => place > 0 && picks.includes(id)).length
 
@@ -61,8 +55,7 @@ export function Game() {
   async function start() {
     setState('loading')
     try {
-      const loaded = await load<Games | null>('games')
-      if (!loaded?.races.length) throw new Error('No races')
+      const loaded = await loadGames()
       setGames(loaded)
       setRace(drawRace(loaded.races, score.seen))
       setState('idle')

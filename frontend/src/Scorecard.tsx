@@ -26,10 +26,9 @@ export type ScorecardData = {
   next_race: { name: string; start: string } | null
   totals: { races: number; scores: Scores } | null
   races: Race[]
-  replay: Race | null
 }
 
-export function Scorecard({ totals, races, replay }: ScorecardData) {
+export function Scorecard({ totals, races }: ScorecardData) {
   const [latest, ...older] = races
   return (
     <>
@@ -43,21 +42,13 @@ export function Scorecard({ totals, races, replay }: ScorecardData) {
         </section>
       )}
 
-      {!latest && replay && (
+      {!latest && (
         <section>
-          <h2>How it did last time</h2>
+          <h2>Locked predictions</h2>
           <p>
-            No 2027 prediction is locked yet. This is a <strong className="tag">Replay</strong> of the{' '}
-            {replay.name} {replay.season}: what the model would have said, using only what was known before
-            the start. It does not count for the scorecard.
+            Nothing is locked for 2027 yet. The model's prediction for each race appears here before the start,
+            and is scored afterwards.
           </p>
-          <p>
-            <strong>{outcome(replay)}</strong>
-          </p>
-          <details>
-            <summary>Show every driver</summary>
-            <Tower race={replay} />
-          </details>
         </section>
       )}
 

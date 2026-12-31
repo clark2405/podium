@@ -96,11 +96,9 @@ def test_scorecard_fills_in_after_the_race(world, tmp_path):
     folder = tmp_path / "predictions"
     empty = scorecard.score(folder, database, source)
     assert empty["totals"] is None and empty["races"] == []
-    assert empty["replay"]["season"] == 2026 and empty["replay"]["round"] == 4 and empty["replay"]["finished"]
     path = predict.lock(upcoming(world, grid=NAMES), START - timedelta(minutes=1), folder)
     waiting = scorecard.score(folder, database, source)
     assert waiting["totals"] is None and not waiting["races"][0]["finished"]
-    assert waiting["replay"] is None
 
     with closing(sqlite3.connect(database)) as db, db:
         for n, driver in enumerate(["aa", "bb", "ff"], 1):
@@ -155,6 +153,6 @@ def test_the_game_shows_what_was_known_and_what_happened(world):
     assert [race["id"] for race in played["races"]] == [202602, 202603, 202604]  # Nothing to learn from before.
     # In the first two races, bb finished first and then second.
     bb = next(row for row in played["races"][1]["drivers"] if row[0] == "bb")
-    assert bb[:4] == ["bb", "team", 2, 2] and bb[5] == 1
+    assert bb[:4] == ["bb", "team", 2, 2] and bb[5:] == [1, "1"]
     for race in played["races"]:
         assert sorted(row[5] for row in race["drivers"] if row[5]) == [1, 2, 3]

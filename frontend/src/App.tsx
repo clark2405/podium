@@ -4,6 +4,7 @@ import { load, UNREACHABLE } from './api'
 import { Game } from './Game'
 import { GridBuilder } from './GridBuilder'
 import { Picks } from './Picks'
+import { TimeMachine } from './TimeMachine'
 import { ModelStory, type Model } from './ModelStory'
 import type { Playground } from './playground'
 import { Countdown } from './Countdown'
@@ -43,6 +44,7 @@ export function App() {
         <nav aria-label="On this page">
           <a href="#build">Build a grid</a>
           <a href="#game">Beat the model</a>
+          <a href="#past">Time machine</a>
           <a href="#picks">Your picks</a>
           <a href="#learning">Machine learning</a>
         </nav>
@@ -50,6 +52,7 @@ export function App() {
       {scorecard?.next_race && <Countdown {...scorecard.next_race} />}
       {playground && <GridBuilder {...playground} />}
       <Game />
+      <TimeMachine />
       {playground && scorecard && <Picks race={playground} finished={scorecard.races} />}
       {model ? <ModelStory {...model} /> : <p role="status">{modelProblem ?? 'Loading…'}</p>}
       {scorecard ? <Scorecard {...scorecard} /> : <p role="status">{scorecardProblem ?? 'Loading…'}</p>}

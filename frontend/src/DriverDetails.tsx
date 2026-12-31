@@ -1,14 +1,7 @@
 import { useEffect, useRef, type CSSProperties } from 'react'
-import { chanceText, percent } from './format'
+import { chanceText, outcomeText, percent } from './format'
 import { chanceAt, type Entry, type Playground } from './playground'
 import { team } from './teams'
-
-const OUTCOMES: Record<string, string> = {
-  DNF: 'Did not finish',
-  DNS: 'Did not start',
-  DSQ: 'Disqualified',
-  NC: 'Not classified',
-}
 
 const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length
 
@@ -160,7 +153,7 @@ export function DriverDetails({
                     </th>
                     <td>{race.grid ?? 'Pit lane'}</td>
                     <td>
-                      {race.podium ? <strong>✓ {race.outcome}</strong> : (OUTCOMES[race.outcome] ?? race.outcome)}
+                      {race.podium ? <strong>✓ {race.outcome}</strong> : outcomeText(race.outcome)}
                     </td>
                   </tr>
                 ))}
