@@ -7,7 +7,7 @@ import json
 import sys
 from pathlib import Path
 
-from podium import baseline, model, playground, scorecard
+from podium import baseline, games, model, playground, scorecard
 
 
 def export(folder: Path) -> None:
@@ -18,6 +18,7 @@ def export(folder: Path) -> None:
         "model": model.evaluate(),
         "scorecard": scorecard.score(),
         "playground": playground.playground(),
+        "games": games.games(),
     }
     for name, answer in answers.items():
         (folder / f"{name}.json").write_text(json.dumps(answer, ensure_ascii=False), encoding="utf-8")

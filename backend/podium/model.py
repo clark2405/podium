@@ -178,7 +178,7 @@ def predict(races: list[dict], first_season: int = FIRST_TEST_SEASON) -> list[di
     """Predicts each race from first_season on, learning only from the races before it."""
     predictions = []
     for index, race in enumerate(races):
-        if race["season"] >= first_season:
+        if index > 0 and race["season"] >= first_season:  # The very first race has nothing to learn from.
             model, guess = predict_next(races[: index + 1])
             predictions.append({"race": race, "model": model, "guess": guess})
     return predictions

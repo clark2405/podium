@@ -7,7 +7,7 @@ from math import exp, log
 import pytest
 import yaml
 
-from podium import data, playground, predict, scorecard
+from podium import data, games, playground, predict, scorecard
 
 NAMES = ["aa", "bb", "cc", "dd", "ee", "ff"]
 START = datetime(2027, 3, 14, 15, 0, tzinfo=UTC)
@@ -145,3 +145,16 @@ def test_the_page_gets_the_same_chances_as_a_real_prediction(world, monkeypatch)
         clues = [place, log(place), log(place), log(place), driver["driver_form"], driver["team_form"]]
         total = page["intercept"] + sum(w * clue for w, clue in zip(page["weights"], clues, strict=True))
         assert 1 / (1 + exp(-total)) == pytest.approx(real[driver["driver_id"]], abs=1e-4)
+
+
+def test_the_game_shows_what_was_known_and_what_happened(world):
+    source, database = world
+    write(source / "src/data/constructors/team.yml", {"name": "Team"})
+    played = games.games(database, source)
+    assert played["drivers"]["aa"] == "Aa" and played["teams"] == {"team": "Team"}
+    assert [race["id"] for race in played["races"]] == [202602, 202603, 202604]  # Nothing to learn from before.
+    # In the first two races, bb finished first and then second.
+    bb = next(row for row in played["races"][1]["drivers"] if row[0] == "bb")
+    assert bb[:4] == ["bb", "team", 2, 2] and bb[5] == 1
+    for race in played["races"]:
+        assert sorted(row[5] for row in race["drivers"] if row[5]) == [1, 2, 3]

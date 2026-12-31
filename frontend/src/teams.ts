@@ -11,6 +11,16 @@ const TEAMS: Record<string, [name: string, color: string]> = {
   'racing-bulls': ['Racing Bulls', '#6692ff'],
   'red-bull': ['Red Bull', '#3671c6'],
   williams: ['Williams', '#1868db'],
+  // Teams from earlier seasons, for the game.
+  'alfa-romeo': ['Alfa Romeo', '#a50f2d'],
+  alphatauri: ['AlphaTauri', '#4e7c9b'],
+  'force-india': ['Force India', '#f596c8'],
+  'kick-sauber': ['Kick Sauber', '#52e252'],
+  'racing-point': ['Racing Point', '#f596c8'],
+  rb: ['RB', '#6692ff'],
+  renault: ['Renault', '#e6c700'],
+  sauber: ['Sauber', '#52a9e2'],
+  'toro-rosso': ['Toro Rosso', '#469bff'],
 }
 
 export function team(id: string) {

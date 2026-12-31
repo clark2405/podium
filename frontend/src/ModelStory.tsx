@@ -43,7 +43,7 @@ function Axis({ low, high }: { low: number; high: number }) {
 export function ModelStory({ overall, seasons, examples, learned_from, calibration }: Model) {
   const sure = calibration.at(-1)
   return (
-    <section className="story">
+    <section className="story" id="learning">
       <h2>Inside the machine learning</h2>
       <p>
         Nobody wrote a rule such as “pole position means 80%”. The model found out by itself, from what

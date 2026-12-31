@@ -643,3 +643,144 @@ h3 {
   font-weight: 600;
   vertical-align: top;
 }
+
+/* Links at the top */
+nav {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  margin-top: 0.5rem;
+}
+
+nav a {
+  padding-block: 0.6rem;
+  font-weight: 600;
+}
+
+section {
+  scroll-margin-top: 1.5rem;
+}
+
+/* The game */
+.main-button {
+  border-color: var(--ink);
+  background: var(--ink);
+  color: var(--ground);
+}
+
+.main-button:hover:not(:disabled) {
+  background: var(--quiet);
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+
+#game h2 {
+  scroll-margin-top: 1.5rem;
+}
+
+#game h2:focus {
+  outline: none;
+}
+
+.lineup {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.5rem;
+  margin: 1.25rem 0 2rem;
+  padding: 0;
+  list-style: none;
+}
+
+/* Like a real grid, the right side starts a little further back. */
+.lineup li:nth-child(even) {
+  translate: 0 1rem;
+}
+
+.lineup button {
+  display: grid;
+  grid-template-columns: 2rem minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 0.6rem;
+  width: 100%;
+  height: 100%;
+  padding-inline: 0.6rem;
+  border-color: var(--line);
+  border-left: 5px solid var(--team);
+  text-align: left;
+}
+
+.lineup .who .quiet {
+  display: block;
+  line-height: 1.2;
+}
+
+.lineup button[aria-pressed='true'] {
+  border-color: var(--gold);
+  background: var(--gold);
+  color: #15191b;
+}
+
+.lineup button[aria-pressed='true'] .quiet {
+  color: inherit;
+}
+
+.check {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  padding: 0.75rem 0 calc(0.75rem + env(safe-area-inset-bottom));
+  border-top: 2px solid var(--ink);
+  background: var(--ground);
+  font-weight: 600;
+}
+
+.verdict {
+  font-size: 1.2rem;
+  font-weight: 600;
+}
+
+.center {
+  max-width: none;
+  text-align: center;
+}
+
+.tally {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 1.5rem;
+  margin-top: 1.5rem;
+}
+
+.tally b {
+  font-size: 2.5rem;
+  font-stretch: 80%;
+  line-height: 1.2;
+}
+
+@media (max-width: 40rem) {
+  .lineup {
+    gap: 0.35rem;
+  }
+
+  .lineup button {
+    grid-template-columns: 1.5rem minmax(0, 1fr) auto;
+    gap: 0.35rem;
+    padding-inline: 0.4rem;
+    font-size: 0.9rem;
+    font-stretch: 85%;
+  }
+}
+
+/* After three picks the others cannot be chosen, but they stay easy to read. */
+.lineup button:disabled,
+.picks button:disabled {
+  opacity: 1;
+  color: var(--quiet);
+}
